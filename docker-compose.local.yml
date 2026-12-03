@@ -47,34 +47,6 @@ services:
       - prometheus
     restart: unless-stopped
 
-  api-aggregator:
-    build: ./cloud/api-aggregator
-    container_name: vidp-cloud-api
-    environment:
-      - AWS_ENDPOINT_URL=http://floci:4566
-      - AWS_DEFAULT_REGION=eu-west-3
-      - AWS_ACCESS_KEY_ID=test
-      - AWS_SECRET_ACCESS_KEY=test
-      - S3_BUCKET=vidp-videos
-      - DDB_TABLE=vidp-metadata
-      - EDGE_NODE_TOKEN=dev-edge-token-change-me
-    ports:
-      - "8000:8000"
-    depends_on:
-      - floci
-    restart: unless-stopped
-
-  web-viewer:
-    image: nginx:alpine
-    container_name: vidp-web-viewer
-    volumes:
-      - ./cloud/web-viewer/index.html:/usr/share/nginx/html/index.html:ro
-    ports:
-      - "8082:80"
-    depends_on:
-      - api-aggregator
-    restart: unless-stopped
-
   rapl-exporter:
     build: ./monitoring/rapl-exporter
     container_name: vidp-rapl-exporter
@@ -84,3 +56,131 @@ services:
     ports:
       - "9106:9106"
     restart: unless-stopped
+
+  api-aggregator:
+    build: ./cloud/api-aggregator
+    container_name: vidp-cloud-api
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      - AWS_ENDPOINT_URL=${AWS_ENDPOINT_URL:-http://floci:4566}
+      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-eu-west-3}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY}
+      - S3_BUCKET=vidp-videos
+      - DDB_TABLE=vidp-metadata
+      - EDGE_NODE_TOKEN=${VIDP_NODE_TOKEN}
+      - ADMIN_TOKEN=${VIDP_ADMIN_TOKEN}
+      - ENABLE_ADMIN=true
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:8082}
+      - CLOUD_QUEUE_DIR=/cloud_queue
+    volumes:
+      - cloud_queue:/cloud_queue
+    ports:
+      - "8000:8000"
+    depends_on:
+      - floci
+    restart: unless-stopped
+
+  cloud-ai-dispatcher:
+    image: vidp-edge-downscale-splitter:latest
+    container_name: vidp-cloud-dispatcher
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=128m
+    command: ["python3", "-u", "/app/dispatcher.py"]
+    environment:
+      - CLOUD_QUEUE_DIR=/cloud_queue
+      - API_RESULT_URL=http://api-aggregator:8000/internal/cloud_result
+    volumes:
+      - ./cloud/ai-worker/dispatcher.py:/app/dispatcher.py:ro
+      - cloud_queue:/cloud_queue
+      - cloud_ai_work:/data/processed
+    cpus: "1.0"
+    mem_limit: 512m
+    depends_on:
+      - api-aggregator
+    restart: unless-stopped
+
+  cloud-lang-subtitle:
+    image: vidp-edge-lang-subtitle:latest
+    container_name: vidp-cloud-lang
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      - HF_HUB_OFFLINE=1
+      - HF_HOME=/opt/hf_cache
+      - XDG_CACHE_HOME=/tmp/cache
+      - OMP_NUM_THREADS=1
+      - CT2_NUM_THREADS=1
+    volumes:
+      - ./edge/lang-subtitle/worker.py:/app/worker.py:ro
+      - cloud_ai_work:/data/processed
+    cpus: "1.5"
+    mem_limit: 768m
+    restart: unless-stopped
+
+  cloud-animal-detect:
+    image: vidp-edge-animal-detect:latest
+    container_name: vidp-cloud-animal
+    user: "10001:10001"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+    environment:
+      - OMP_NUM_THREADS=1
+      - ORT_INTRA_OP_NUM_THREADS=1
+      - ORT_INTER_OP_NUM_THREADS=1
+    volumes:
+      - ./edge/animal-detect/worker.py:/app/worker.py:ro
+      - cloud_ai_work:/data/processed
+    cpus: "1.0"
+    mem_limit: 512m
+    restart: unless-stopped
+
+  web-viewer:
+    image: nginx:alpine
+    container_name: vidp-web-viewer
+    user: "101:101"
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+      - /var/run:rw,noexec,nosuid,mode=1777,size=4m
+      - /var/cache/nginx:rw,noexec,nosuid,mode=1777,size=16m
+    volumes:
+      - ./cloud/web-viewer/index.html:/usr/share/nginx/html/index.html:ro
+      - ./cloud/web-viewer/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "8082:8080"
+    depends_on:
+      - api-aggregator
+    restart: unless-stopped
+
+volumes:
+  cloud_queue:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=256m,mode=0777,uid=10001,gid=10001"
+  cloud_ai_work:
+    driver: local
+    driver_opts:
+      type: tmpfs
+      device: tmpfs
+      o: "size=256m,mode=0777,uid=10001,gid=10001"

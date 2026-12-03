@@ -1,24 +1,28 @@
 ---
-- name: Provisionner le noeud Edge VidP-Edge
+- name: Provisionner le noeud Edge VidP-Edge (Zero-Trust & Hardened)
   hosts: edge
   become: true
 
-  vars:
-    pipeline_mode: "adaptive-hybrid"
-    selective_transfer: "true"
-
   tasks:
-    - name: Installer Docker, Compose v2, chrony et iproute2
+    - name: Verifier si les outils systeme de base sont deja installes
+      ansible.builtin.shell: command -v docker chronyc nft tc jq curl >/dev/null 2>&1
+      register: tools_check
+      changed_when: false
+      failed_when: false
+
+    - name: Installer Docker, Compose v2, chrony, iproute2 et nftables (si manquants)
       ansible.builtin.apt:
         name:
           - docker.io
           - docker-compose-v2
           - chrony
           - iproute2
+          - nftables
           - curl
           - jq
         state: present
         update_cache: true
+      when: tools_check.rc != 0
 
     - name: Activer docker et chrony
       ansible.builtin.service:
@@ -35,20 +39,49 @@
         groups: docker
         append: true
 
-    - name: Creer les dossiers de travail Edge
+    - name: Creer les dossiers de travail Edge avec propriete 10001:10001 pour les donnees
       ansible.builtin.file:
-        path: "{{ item }}"
+        path: /opt/vidp-edge
         state: directory
         owner: "{{ ansible_user }}"
         group: "{{ ansible_user }}"
         mode: "0755"
+
+    - name: Creer les dossiers de donnees appartenant a UID/GID 10001
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "10001"
+        group: "10001"
+        mode: "0755"
       loop:
-        - /opt/vidp-edge
+        - /opt/vidp-edge/data
         - /opt/vidp-edge/data/inbox
-        - /opt/vidp-edge/data/processed
         - /opt/vidp-edge/data/done
         - /opt/vidp-edge/data/buffer
+        - /opt/vidp-edge/data/buffer/clips
         - /opt/vidp-edge/data/policy
+
+    - name: Appliquer ownership 10001:10001 sur buffer/ et policy/
+      ansible.builtin.file:
+        path: "{{ item }}"
+        owner: "10001"
+        group: "10001"
+        recurse: true
+      loop:
+        - /opt/vidp-edge/data/buffer
+        - /opt/vidp-edge/data/policy
+
+    - name: Autoriser belva et UID 10001 sur inbox/ et done/
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "10001"
+        group: "{{ ansible_user }}"
+        mode: "0775"
+      loop:
+        - /opt/vidp-edge/data/inbox
+        - /opt/vidp-edge/data/done
 
     - name: Copier les microservices Edge sur la VM
       ansible.builtin.copy:
@@ -58,7 +91,55 @@
         group: "{{ ansible_user }}"
         mode: "0755"
 
-    - name: Deployer le docker-compose complet du noeud Edge
+    - name: Installer les scripts reseau tc dans /usr/local/sbin (propriete root)
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../scripts/{{ item }}"
+        dest: "/usr/local/sbin/{{ item }}"
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - tc_limit.sh
+        - tc_cut_2min.sh
+
+    - name: Configurer sudo cible uniquement sur /usr/local/sbin/tc_*
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/vidp-tc
+        mode: "0440"
+        validate: "visudo -cf %s"
+        content: |
+          {{ ansible_user }} ALL=(root) NOPASSWD: /usr/local/sbin/tc_limit.sh, /usr/local/sbin/tc_cut_2min.sh
+
+    - name: Configurer le compteur noyau nftables (hook postrouting) vers le Cloud
+      ansible.builtin.shell: |
+        nft delete table inet vidp 2>/dev/null || true
+        nft add table inet vidp
+        nft add counter inet vidp wan_cloud
+        nft add chain inet vidp egress '{ type filter hook postrouting priority 100 ; }'
+        nft add rule inet vidp egress ip daddr {{ cloud_ip }} tcp dport {{ cloud_port }} counter name wan_cloud
+
+    - name: Autoriser lecture du compteur nftables sans mot de passe
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/vidp-nft
+        mode: "0440"
+        validate: "visudo -cf %s"
+        content: |
+          {{ ansible_user }} ALL=(root) NOPASSWD: /usr/sbin/nft -j list counter inet vidp wan_cloud, /usr/sbin/nft reset counter inet vidp wan_cloud
+
+    - name: Ecrire le fichier .env Edge (droits 0600, jeton depuis Ansible Vault)
+      ansible.builtin.copy:
+        dest: /opt/vidp-edge/.env
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+        content: |
+          PIPELINE_MODE={{ pipeline_mode }}
+          EDGE_NODE_TOKEN={{ edge_node_token }}
+          CLOUD_API_URL={{ cloud_api_url }}
+          NODE_ID={{ node_id }}
+          SELECTIVE_TRANSFER={{ selective_transfer }}
+
+    - name: Deployer le docker-compose Edge durci (10001, read_only, cap_drop ALL, 1.8 vCPU)
       ansible.builtin.copy:
         dest: /opt/vidp-edge/docker-compose.yml
         owner: "{{ ansible_user }}"
@@ -68,49 +149,95 @@
           services:
             downscale-splitter:
               build: ./src/downscale-splitter
+              image: vidp-edge-downscale-splitter:latest
               container_name: edge-downscale-splitter
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=128m
+              env_file:
+                - .env
               environment:
                 - TARGET_HEIGHT=360
                 - SEG_SECONDS=10
-                - PIPELINE_MODE=${PIPELINE_MODE:-adaptive-hybrid}
               volumes:
-                - ./data:/data
-              cpus: "1.0"
+                - ./src/downscale-splitter/worker.py:/app/worker.py:ro
+                - ./data/inbox:/data/inbox
+                - ./data/done:/data/done
+                - ./data/policy:/data/policy
+                - edge_tmpfs:/data/processed
+              cpus: "0.5"
               mem_limit: 512m
               restart: unless-stopped
 
             lang-subtitle:
               build: ./src/lang-subtitle
+              image: vidp-edge-lang-subtitle:latest
               container_name: edge-lang-subtitle
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=64m
+              environment:
+                - OMP_NUM_THREADS=1
+                - MKL_NUM_THREADS=1
+                - CT2_NUM_THREADS=1
+                - HF_HUB_OFFLINE=1
+                - HF_HOME=/opt/hf_cache
+                - XDG_CACHE_HOME=/tmp/cache
               volumes:
-                - ./data:/data
-              cpus: "1.5"
+                - ./src/lang-subtitle/worker.py:/app/worker.py:ro
+                - edge_tmpfs:/data/processed
+              cpus: "0.6"
               mem_limit: 768m
               restart: unless-stopped
 
             animal-detect:
               build: ./src/animal-detect
+              image: vidp-edge-animal-detect:latest
               container_name: edge-animal-detect
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=64m
+              environment:
+                - OMP_NUM_THREADS=1
+                - ORT_INTRA_OP_NUM_THREADS=1
+                - ORT_INTER_OP_NUM_THREADS=1
               volumes:
-                - ./data:/data
-              cpus: "1.0"
+                - ./src/animal-detect/worker.py:/app/worker.py:ro
+                - ./data/policy:/data/policy:ro
+                - edge_tmpfs:/data/processed
+              cpus: "0.5"
               mem_limit: 512m
               restart: unless-stopped
 
             buffer-sender:
               build: ./src/buffer-sender
+              image: vidp-edge-buffer-sender:latest
               container_name: edge-buffer-sender
-              environment:
-                - CLOUD_API_URL=http://192.168.122.1:8000/api/segments
-                - EDGE_NODE_TOKEN=dev-edge-token-change-me
-                - NODE_ID=edge-vm-01
-                - PIPELINE_MODE=${PIPELINE_MODE:-adaptive-hybrid}
-                - SELECTIVE_TRANSFER={{ selective_transfer }}
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=32m
+              env_file:
+                - .env
               volumes:
-                - ./data:/data
+                - ./src/buffer-sender/sender.py:/app/sender.py:ro
+                - ./data/buffer:/data/buffer
+                - ./data/policy:/data/policy
+                - edge_tmpfs:/data/processed
               ports:
                 - "9105:9105"
-              cpus: "0.5"
+              cpus: "0.2"
               mem_limit: 256m
               restart: unless-stopped
 
@@ -154,36 +281,56 @@
                 - "9435:9435"
               restart: unless-stopped
 
+          volumes:
+            edge_tmpfs:
+              driver: local
+              driver_opts:
+                type: tmpfs
+                device: tmpfs
+                o: "size=256m,mode=0777,uid=10001,gid=10001"
 
-    - name: Ecrire le fichier .env du noeud Edge
-      ansible.builtin.copy:
-        dest: /opt/vidp-edge/.env
-        owner: "{{ ansible_user }}"
-        group: "{{ ansible_user }}"
-        mode: "0644"
-        content: |
-          PIPELINE_MODE={{ pipeline_mode }}
+    - name: Durcir hors-ligne les images deja en cache (0 octet telecharge) ou builder si absentes
+      ansible.builtin.shell: |
+        set -e
+        for svc in downscale-splitter buffer-sender; do
+          img="vidp-edge-${svc}:latest"
+          if docker image inspect "$img" >/dev/null 2>&1; then
+            usr=$(docker inspect -f '{% raw %}{{.Config.User}}{% endraw %}' "$img")
+            if [ "$usr" != "10001:10001" ]; then
+              docker tag "$img" "${img%:latest}:base"
+              printf "FROM %s\nRUN id -u vidp >/dev/null 2>&1 || (addgroup -S -g 10001 vidp && adduser -S -u 10001 -G vidp vidp)\nUSER 10001:10001\n" "${img%:latest}:base" | docker build --pull=false -t "$img" -
+            fi
+          else
+            docker compose build "$svc"
+          fi
+        done
 
-    - name: Copier les scripts tc sur le noeud Edge
-      ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../scripts/{{ item }}"
-        dest: "/opt/vidp-edge/{{ item }}"
-        owner: root
-        group: root
-        mode: "0755"
-      loop:
-        - tc_limit.sh
-        - tc_cut_2min.sh
+        if docker image inspect vidp-edge-lang-subtitle:latest >/dev/null 2>&1; then
+          usr=$(docker inspect -f '{% raw %}{{.Config.User}}{% endraw %}' vidp-edge-lang-subtitle:latest)
+          if [ "$usr" != "10001:10001" ]; then
+            docker tag vidp-edge-lang-subtitle:latest vidp-edge-lang-subtitle:base
+            printf "FROM vidp-edge-lang-subtitle:base\nRUN [ -d /opt/hf_cache ] || mv /root/.cache/huggingface /opt/hf_cache && chmod -R a+rX /opt/hf_cache && (id -u vidp >/dev/null 2>&1 || (groupadd -g 10001 vidp && useradd -u 10001 -g vidp -m vidp))\nENV HF_HOME=/opt/hf_cache XDG_CACHE_HOME=/tmp/cache\nUSER 10001:10001\n" | docker build --pull=false -t vidp-edge-lang-subtitle:latest -
+          fi
+        else
+          docker compose build lang-subtitle
+        fi
 
-    - name: Autoriser sudo sans mot de passe uniquement pour les scripts tc
-      ansible.builtin.copy:
-        dest: /etc/sudoers.d/vidp-tc
-        mode: "0440"
-        validate: "visudo -cf %s"
-        content: |
-          {{ ansible_user }} ALL=(ALL) NOPASSWD: /opt/vidp-edge/tc_limit.sh, /opt/vidp-edge/tc_cut_2min.sh
+        if docker image inspect vidp-edge-animal-detect:latest >/dev/null 2>&1; then
+          usr=$(docker inspect -f '{% raw %}{{.Config.User}}{% endraw %}' vidp-edge-animal-detect:latest)
+          if [ "$usr" != "10001:10001" ]; then
+            docker tag vidp-edge-animal-detect:latest vidp-edge-animal-detect:base
+            printf "FROM vidp-edge-animal-detect:base\nRUN id -u vidp >/dev/null 2>&1 || (groupadd -g 10001 vidp && useradd -u 10001 -g vidp -m vidp)\nUSER 10001:10001\n" | docker build --pull=false -t vidp-edge-animal-detect:latest -
+          fi
+        else
+          docker compose build animal-detect
+        fi
+      args:
+        chdir: /opt/vidp-edge
 
-    - name: Builder et demarrer toute la stack Edge
-      ansible.builtin.command:
-        cmd: docker compose up -d --build
+    - name: Demarrer toute la stack Edge durcie (sans prompt volume)
+      ansible.builtin.shell: |
+        docker rm -f edge-downscale-splitter edge-lang-subtitle edge-animal-detect edge-buffer-sender 2>/dev/null || true
+        docker volume rm -f vidp-edge_edge_tmpfs 2>/dev/null || true
+        docker compose up -d --pull never --no-build
+      args:
         chdir: /opt/vidp-edge

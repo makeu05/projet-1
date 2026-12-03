@@ -1,14 +1,22 @@
 import json
+import os
 import time
 from pathlib import Path
+os.environ.setdefault("HF_HUB_OFFLINE", "1")
 from faster_whisper import WhisperModel
 
 PROCESSED = Path("/data/processed")
 PROCESSED.mkdir(parents=True, exist_ok=True)
 
-print("[lang-sub] Chargement modele faster-whisper tiny int8...", flush=True)
-model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=2, num_workers=1)
+print("[lang-sub] Chargement modele faster-whisper tiny int8 (1 thread)...", flush=True)
+model = WhisperModel("tiny", device="cpu", compute_type="int8", cpu_threads=1, num_workers=1, local_files_only=True)
 print("[lang-sub] Pret.", flush=True)
+
+
+def atomic_write_text(dest: Path, text: str):
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, dest)
 
 
 def fmt_ts(sec: float) -> str:
@@ -26,9 +34,14 @@ def process_audio(split_file: Path):
     if out_file.exists():
         return
 
+    if m.get("skip_lang"):
+        atomic_write_text(out_file, json.dumps({"offload_audio": True, "language": "", "has_speech": False, "subtitles_vtt": ""}))
+        print(f"[lang-sub] {seg_id} -> OFFLOAD_AUDIO (skip local)", flush=True)
+        return
+
     wav_path = m.get("wav_path", "")
     if not wav_path or not Path(wav_path).exists():
-        out_file.write_text(json.dumps({"language": "", "has_speech": False, "subtitles_vtt": ""}))
+        atomic_write_text(out_file, json.dumps({"language": "", "has_speech": False, "subtitles_vtt": ""}))
         return
 
     segments, info = model.transcribe(
@@ -38,7 +51,7 @@ def process_audio(split_file: Path):
         condition_on_previous_text=False,
     )
     segs = list(segments)
-    has_speech = len(segs) > 0 and any(s.text.strip() for s in segs)
+    has_speech = bool(len(segs) > 0 and any(s.text.strip() for s in segs))
 
     vtt_lines = ["WEBVTT", ""]
     for s in segs:
@@ -54,7 +67,7 @@ def process_audio(split_file: Path):
         "has_speech": has_speech,
         "subtitles_vtt": "\n".join(vtt_lines) if has_speech else "",
     }
-    out_file.write_text(json.dumps(res))
+    atomic_write_text(out_file, json.dumps(res))
     print(f"[lang-sub] {seg_id} -> speech={has_speech} lang={res['language']}", flush=True)
 
 
@@ -64,4 +77,4 @@ while True:
             process_audio(sf)
         except Exception as e:
             print(f"[lang-sub] Erreur {sf.name}: {e}", flush=True)
-    time.sleep(1)
+    time.sleep(0.5)

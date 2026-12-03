@@ -1,0 +1,62 @@
+=== 2026-11-29 19:52:47 ===
+[HOST]
+Reference ID    : 266D6602 (38.109.102.2)
+Stratum         : 2
+Ref time (UTC)  : Sun Nov 29 18:52:35 2026
+System time     : 0.000156304 seconds slow of NTP time
+Last offset     : -0.000020824 seconds
+RMS offset      : 0.001923280 seconds
+Frequency       : 19.324 ppm fast
+Residual freq   : +0.030 ppm
+Skew            : 7.160 ppm
+Root delay      : 0.272765338 seconds
+Root dispersion : 0.004670281 seconds
+Update interval : 128.3 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : B97DBE38 (prod-ntp-3.ntp4.ps5.canonical.com)
+Stratum         : 3
+Ref time (UTC)  : Sun Nov 29 18:51:57 2026
+System time     : 0.000961901 seconds fast of NTP time
+Last offset     : +0.000127106 seconds
+RMS offset      : 0.004347028 seconds
+Frequency       : 11.891 ppm fast
+Residual freq   : +0.255 ppm
+Skew            : 14.064 ppm
+Root delay      : 0.211540744 seconds
+Root dispersion : 0.008188261 seconds
+Update interval : 64.4 seconds
+Leap status     : Normal
+
+=== 2026-11-29 20:19:46 ===
+[HOST]
+Reference ID    : 266D6602 (38.109.102.2)
+Stratum         : 2
+Ref time (UTC)  : Sun Nov 29 19:18:22 2026
+System time     : 0.005455204 seconds slow of NTP time
+Last offset     : -0.005881977 seconds
+RMS offset      : 0.002536523 seconds
+Frequency       : 14.398 ppm fast
+Residual freq   : -0.663 ppm
+Skew            : 6.129 ppm
+Root delay      : 0.273335308 seconds
+Root dispersion : 0.003602058 seconds
+Update interval : 517.0 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : B97DBE3A (prod-ntp-5.ntp4.ps5.canonical.com)
+Stratum         : 3
+Ref time (UTC)  : Sun Nov 29 19:17:50 2026
+System time     : 0.000386774 seconds slow of NTP time
+Last offset     : -0.000294222 seconds
+RMS offset      : 0.002511843 seconds
+Frequency       : 11.893 ppm fast
+Residual freq   : -0.025 ppm
+Skew            : 3.581 ppm
+Root delay      : 0.191971555 seconds
+Root dispersion : 0.009074167 seconds
+Update interval : 260.2 seconds
+Leap status     : Normal
+

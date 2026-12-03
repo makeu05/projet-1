@@ -12,9 +12,10 @@
     button.danger { background: #b91c1c; }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 14px; }
-    video { width: 100%; max-height: 320px; border-radius: 6px; background: #000; margin-top: 8px; }
+    video, img.thumb { width: 100%; max-height: 300px; object-fit: contain; border-radius: 6px; background: #000; margin-top: 8px; }
     .badge { display: inline-block; padding: 3px 8px; border-radius: 999px; font-size: 12px; margin: 4px 4px 0 0; background: #334155; }
     .ok { background: #065f46; color: #a7f3d0; }
+    .proc { background: #9a3412; color: #fed7aa; }
     .warn { background: #78350f; color: #fde68a; }
     .subs { background: #0f172a; border-left: 3px solid #38bdf8; padding: 8px; margin-top: 8px; font-size: 13px; white-space: pre-wrap; max-height: 110px; overflow-y: auto; }
     .actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
@@ -24,7 +25,7 @@
 <body>
   <div class="topbar">
     <div>
-      <h1>VidP-Edge — Flux &amp; Métadonnées Cloud</h1>
+      <h1>VidP-Edge : Flux &amp; Métadonnées Cloud</h1>
       <span id="status">Chargement...</span>
     </div>
     <div>
@@ -35,45 +36,53 @@
   <div id="grid" class="grid"></div>
 
   <script>
-    const API = window.location.port === "8082" ? "http://localhost:8000" : "";
-    const renderedIds = new Set();
+    const API = "";
+    const cardState = new Map();
 
     function cleanVttText(vtt) {
       if (!vtt) return "";
       return vtt.replace(/^WEBVTT\s*/i, "").trim();
     }
 
-    function buildCard(s) {
-      const div = document.createElement("div");
-      div.className = "card";
-      div.id = "card-" + s.segment_id;
+    function cardSignature(s) {
+      return `${s.status}|${s.media_status}|${s.analysis}|${s.s3_video_key}|${s.s3_thumb_key}|${s.language}`;
+    }
+
+    function renderCardInner(s) {
       const animals = (s.animals_detected || []).map(a => `${a.label} (${Math.round((a.confidence || 0)*100)}%)`).join(", ") || "Aucun";
       const videoUrl = s.s3_video_key ? `${API}/api/media/${s.s3_video_key}` : "";
+      const thumbUrl = s.s3_thumb_key ? `${API}/api/media/${s.s3_thumb_key}` : "";
       const vttUrl = s.s3_subtitles_key ? `${API}/api/media/${s.s3_subtitles_key}` : "";
       const subsText = cleanVttText(s.subtitles_vtt);
+      const isProcessing = (s.status === "PROCESSING");
 
-      const videoHtml = videoUrl
-        ? `<video controls preload="metadata" crossorigin="anonymous">
+      let mediaHtml = "";
+      if (videoUrl) {
+        mediaHtml = `<video controls preload="metadata" crossorigin="anonymous">
              <source src="${videoUrl}" type="video/mp4" />
              ${vttUrl ? `<track label="Sous-titres" kind="subtitles" srclang="${s.language || 'fr'}" src="${vttUrl}" default />` : ""}
-           </video>`
-        : `<div class="meta"><em>Métadonnées seules (aucun extrait vidéo envoyé — économie WAN)</em></div>`;
+           </video>`;
+      } else if (thumbUrl) {
+        mediaHtml = `<img class="thumb" src="${thumbUrl}" alt="Miniature Voie 1" />
+                     <div class="meta"><em>Miniature Voie 1 reçue (vidéo complète en attente Voie 2)</em></div>`;
+      } else {
+        mediaHtml = `<div class="meta"><em>Télémétrie seule (aucun extrait vidéo envoyé)</em></div>`;
+      }
 
-      div.innerHTML = `
+      return `
         <strong>${s.segment_id}</strong><br/>
-        <span class="badge ok">Mode: ${s.mode}</span>
-        <span class="badge">${s.resolution || "-"}</span>
+        <span class="badge ${isProcessing ? 'proc' : 'ok'}">${isProcessing ? 'En cours de traitement' : 'Traité'}</span>
+        <span class="badge">${s.mode} (${s.resolution || "-"})</span>
         <span class="badge ${s.language ? 'ok' : ''}">Langue: ${s.language || "N/A"}</span>
         <span class="badge warn">Animaux: ${animals}</span>
-        ${videoHtml}
+        ${mediaHtml}
         ${subsText ? `<div class="subs"><strong>Sous-titres :</strong>\n${subsText}</div>` : ""}
         <div class="actions">
           ${videoUrl ? `<a class="btn" href="${videoUrl}" download="${s.segment_id}.mp4">Télécharger vidéo</a>` : ""}
           ${vttUrl ? `<a class="btn" href="${vttUrl}" download="${s.segment_id}.vtt">Télécharger .vtt</a>` : ""}
         </div>
-        <div class="meta">Nœud: ${s.node_id} | Latence E2E: <b>${s.e2e_latency_ms} ms</b></div>
+        <div class="meta">Nœud: ${s.node_id} | Type: ${s.payload_type || "FULL_EVENT"} | Latence E2E: <b>${s.e2e_latency_ms || 0} ms</b></div>
       `;
-      return div;
     }
 
     async function load(force = false) {
@@ -85,14 +94,23 @@
 
         if (force) {
           grid.innerHTML = "";
-          renderedIds.clear();
+          cardState.clear();
         }
-        // Ajoute uniquement les nouveaux segments en haut, sans interrompre les lecteurs video
         const itemsAsc = [...data.items].reverse();
         for (const s of itemsAsc) {
-          if (!renderedIds.has(s.segment_id)) {
-            renderedIds.add(s.segment_id);
-            grid.prepend(buildCard(s));
+          const sig = cardSignature(s);
+          const existingEl = document.getElementById("card-" + s.segment_id);
+          if (!existingEl) {
+            const div = document.createElement("div");
+            div.className = "card";
+            div.id = "card-" + s.segment_id;
+            div.innerHTML = renderCardInner(s);
+            grid.prepend(div);
+            cardState.set(s.segment_id, sig);
+          } else if (cardState.get(s.segment_id) !== sig) {
+            // Met a jour la carte si elle passe de PROCESSING (miniature) a COMPLETED (video)
+            existingEl.innerHTML = renderCardInner(s);
+            cardState.set(s.segment_id, sig);
           }
         }
       } catch (e) {
@@ -101,12 +119,13 @@
     }
 
     async function clearAll() {
-      await fetch(`${API}/api/segments`, { method: "DELETE" });
+      const tok = prompt("Jeton admin requis (X-Admin-Token) :") || "";
+      await fetch(`${API}/api/segments`, { method: "DELETE", headers: { "X-Admin-Token": tok } });
       load(true);
     }
 
     load(true);
-    setInterval(() => load(false), 5000);
+    setInterval(() => load(false), 4000);
   </script>
 </body>
 </html>

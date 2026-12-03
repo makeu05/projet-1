@@ -1,5 +1,9 @@
+#!/usr/bin/env python3
+import argparse
 import csv
 import json
+import os
+import random
 import subprocess
 import time
 import urllib.parse
@@ -9,10 +13,13 @@ from pathlib import Path
 VM_HOST = "belva@192.168.122.32"
 DATASET_DIR = Path.home() / "vidp-edge/dataset"
 OUT_DIR = Path.home() / "vidp-edge/monitoring"
-API_URL = "http://localhost:8000/api/segments"
+API_URL = "http://localhost:8082/api/segments"
+ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
 PROM_URL = "http://localhost:9090/api/v1/query"
 RAPL_URL = "http://localhost:9106/metrics"
 EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
+CLOUD_IP = "192.168.122.1"
+CLOUD_PORT = 8000
 
 
 def prom_query(expr: str) -> float:
@@ -46,8 +53,45 @@ def get_edge_counters() -> tuple[int, float, float]:
     return backlog, sent_b, saved_b
 
 
+def get_nft_wan() -> tuple[int, int]:
+    out = subprocess.check_output(
+        ["ssh", VM_HOST, "sudo /usr/sbin/nft -j list counter inet vidp wan_cloud"],
+        text=True,
+    )
+    data = json.loads(out)
+    for item in data.get("nftables", []):
+        if "counter" in item:
+            c = item["counter"]
+            return int(c.get("bytes", 0)), int(c.get("packets", 0))
+    return 0, 0
+
+
+def get_sqlite_counts() -> tuple[int, int]:
+    cmd = (
+        "python3 -c \"import sqlite3, os; "
+        "db='/opt/vidp-edge/data/buffer/buffer.db'; "
+        "print('0 0') if not os.path.exists(db) else None; "
+        "c=sqlite3.connect(db) if os.path.exists(db) else None; "
+        "print(c.execute('SELECT COUNT(*) FROM queue').fetchone()[0], "
+        "c.execute(\\\"SELECT COUNT(*) FROM queue WHERE status='SHED'\\\").fetchone()[0]) if c else None\""
+    )
+    out = subprocess.check_output(["ssh", VM_HOST, cmd], text=True).strip().splitlines()[-1]
+    a, b = out.split()
+    return int(a), int(b)
+
+
+def log_chrony(log_path: Path):
+    host_c = subprocess.check_output(["chronyc", "tracking"], text=True)
+    vm_c = subprocess.check_output(["ssh", VM_HOST, "chronyc tracking"], text=True)
+    with open(log_path, "a") as f:
+        f.write(f"=== {time.strftime('%Y-%m-%d %H:%M:%S')} ===\n[HOST]\n{host_c}\n[EDGE]\n{vm_c}\n")
+
+
 def set_edge_mode(mode: str):
-    subprocess.run(["ssh", VM_HOST, f"echo 'PIPELINE_MODE={mode}' > /opt/vidp-edge/.env"], check=True)
+    subprocess.run(
+        ["ssh", VM_HOST, f"sed -i 's/^PIPELINE_MODE=.*/PIPELINE_MODE={mode}/' /opt/vidp-edge/.env"],
+        check=True,
+    )
     subprocess.run(
         ["ssh", VM_HOST, "cd /opt/vidp-edge && docker compose up -d downscale-splitter buffer-sender"],
         check=True,
@@ -58,9 +102,25 @@ def set_edge_mode(mode: str):
 
 
 def reset_state():
-    subprocess.run(["ssh", VM_HOST, "sudo /opt/vidp-edge/tc_limit.sh reset 192.168.122.1 8000"], stderr=subprocess.DEVNULL)
-    subprocess.run(["ssh", VM_HOST, "rm -rf /opt/vidp-edge/data/inbox/* /opt/vidp-edge/data/processed/* /opt/vidp-edge/data/done/* /opt/vidp-edge/data/policy/*"], check=True)
-    urllib.request.urlopen(urllib.request.Request(API_URL, method="DELETE"), timeout=5)
+    subprocess.run(
+        ["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"],
+        stderr=subprocess.DEVNULL,
+    )
+    subprocess.run(
+        ["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_cut_2min.sh --restore {CLOUD_IP} {CLOUD_PORT}"],
+        stderr=subprocess.DEVNULL,
+    )
+    subprocess.run(
+        [
+            "ssh",
+            VM_HOST,
+            "rm -rf /opt/vidp-edge/data/inbox/* /opt/vidp-edge/data/processed/* "
+            "/opt/vidp-edge/data/done/* /opt/vidp-edge/data/policy/* /opt/vidp-edge/data/buffer/buffer.db*",
+        ],
+        check=True,
+    )
+    req = urllib.request.Request(API_URL, headers={"X-Admin-Token": ADMIN_TOKEN}, method="DELETE")
+    urllib.request.urlopen(req, timeout=5)
 
 
 def pick_suite() -> list[tuple[str, Path]]:
@@ -75,12 +135,13 @@ def pick_suite() -> list[tuple[str, Path]]:
 def percentile(sorted_vals: list[float], p: float) -> float:
     if not sorted_vals:
         return 0.0
-    idx = min(len(sorted_vals) - 1, int(round((len(sorted_vals) - 1) * p)))
-    return round(sorted_vals[idx], 1)
+    k = (len(sorted_vals) - 1) * p
+    lo, hi = int(k), min(int(k) + 1, len(sorted_vals) - 1)
+    return round(sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (k - lo), 1)
 
 
 def measure_idle_watts(seconds: int = 10) -> float:
-    print(f"[bench] Mesure puissance idle RAPL sur {seconds}s...")
+    print(f"[bench] Mesure puissance idle RAPL hote sur {seconds}s...")
     e0 = get_rapl_pkg_j()
     t0 = time.monotonic()
     time.sleep(seconds)
@@ -88,14 +149,18 @@ def measure_idle_watts(seconds: int = 10) -> float:
     return max(0.0, (e1 - e0) / (time.monotonic() - t0))
 
 
-def run_scenario(name: str, mode: str, suite: list[tuple[str, Path]], idle_w: float, wan_limit: int = 0, cut_sec: int = 0, stagger_sec: int = 0):
-    print(f"\n=== SCENARIO : {name} (mode={mode}, tc={wan_limit}M, cut={cut_sec}s, stagger={stagger_sec}s) ===")
+def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]], idle_w: float, wan_limit: int = 0, delay_ms: int = 0, loss_pct: int = 0, cut_sec: int = 0, stagger_sec: int = 10):
+    print(f"\n=== RUN {run_id} | {name} (mode={mode}, tc={wan_limit}M/{delay_ms}ms/{loss_pct}%, cut={cut_sec}s, stagger={stagger_sec}s) ===")
     reset_state()
     set_edge_mode(mode)
 
     if wan_limit > 0:
-        subprocess.run(["ssh", VM_HOST, f"sudo /opt/vidp-edge/tc_limit.sh {wan_limit} 192.168.122.1 8000"], check=True)
+        subprocess.run(
+            ["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh {wan_limit} {CLOUD_IP} {CLOUD_PORT} {delay_ms} {loss_pct}"],
+            check=True,
+        )
 
+    nft_b0, nft_p0 = get_nft_wan()
     _, b_sent0, b_saved0 = get_edge_counters()
     e0 = get_rapl_pkg_j()
     t_start = time.monotonic()
@@ -103,12 +168,14 @@ def run_scenario(name: str, mode: str, suite: list[tuple[str, Path]], idle_w: fl
     cut_proc = None
     cut_end_t = None
     if cut_sec > 0:
-        cut_proc = subprocess.Popen(["ssh", VM_HOST, f"sudo /opt/vidp-edge/tc_cut_2min.sh 192.168.122.1 8000 {cut_sec}"])
+        cut_proc = subprocess.Popen(
+            ["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_cut_2min.sh {CLOUD_IP} {CLOUD_PORT} {cut_sec}"]
+        )
         cut_end_t = time.monotonic() + cut_sec
         time.sleep(2)
 
     for idx, (cat, vpath) in enumerate(suite):
-        rname = f"{name}__{cat}__{vpath.name}"
+        rname = f"r{run_id}__{name}__{cat}__{vpath.name}"
         subprocess.run(["scp", "-q", str(vpath), f"{VM_HOST}:/tmp/{rname}"], check=True)
         subprocess.run(["ssh", VM_HOST, f"mv /tmp/{rname} /opt/vidp-edge/data/inbox/"], check=True)
         if stagger_sec > 0 and idx < len(suite) - 1:
@@ -116,122 +183,159 @@ def run_scenario(name: str, mode: str, suite: list[tuple[str, Path]], idle_w: fl
 
     max_backlog = 0
     peak_wss = 0.0
-    cpu_samples = []
+    edge_cpu_samples = []
+    cloud_cpu_samples = []
     recovery_s = 0.0
     drained_after_cut = False
 
     while True:
-        pending = int(subprocess.check_output(
+        pending_files = int(subprocess.check_output(
             ["ssh", VM_HOST, "find /opt/vidp-edge/data/inbox /opt/vidp-edge/data/processed -maxdepth 1 -type f | wc -l"],
             text=True,
         ).strip())
         backlog, _, _ = get_edge_counters()
         max_backlog = max(max_backlog, backlog)
         peak_wss = max(peak_wss, prom_query('sum(container_memory_working_set_bytes{job="edge-cadvisor",name=~"edge-.*"})') / (1024 * 1024))
-        cpu_samples.append(prom_query('sum(rate(container_cpu_usage_seconds_total{job="edge-cadvisor",name=~"edge-.*"}[15s]))'))
+        edge_cpu_samples.append(prom_query('sum(rate(container_cpu_usage_seconds_total{job="edge-cadvisor",name=~"edge-.*"}[15s]))'))
+        cloud_cpu_samples.append(prom_query('sum(rate(container_cpu_usage_seconds_total{job="cloud-cadvisor",name=~"vidp-cloud-.*"}[15s]))'))
+
+        items_now = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+        cloud_pending = sum(1 for it in items_now if it.get("analysis") == "cloud-pending")
 
         cut_running = cut_proc is not None and cut_proc.poll() is None
-        if cut_sec > 0 and not cut_running and not drained_after_cut and pending == 0 and backlog == 0:
+        if cut_sec > 0 and not cut_running and not drained_after_cut and pending_files == 0 and backlog == 0 and cloud_pending == 0:
             recovery_s = max(0.0, time.monotonic() - cut_end_t)
             drained_after_cut = True
 
-        if not cut_running and pending == 0 and backlog == 0:
+        if not cut_running and pending_files == 0 and backlog == 0 and cloud_pending == 0 and len(items_now) > 0:
             break
         time.sleep(2)
 
-    time.sleep(2)
+    time.sleep(1)
     dt = time.monotonic() - t_start
     e1 = get_rapl_pkg_j()
     _, b_sent1, b_saved1 = get_edge_counters()
+    nft_b1, nft_p1 = get_nft_wan()
+    emitted, shed = get_sqlite_counts()
 
     if wan_limit > 0:
-        subprocess.run(["ssh", VM_HOST, "sudo /opt/vidp-edge/tc_limit.sh reset 192.168.122.1 8000"], check=True)
+        subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"], check=True)
 
     items = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+    visible = len(items)
+    clips_sent = sum(1 for it in items if it.get("video_sent"))
+    clips_filtered = visible - clips_sent
+    lost = max(0, emitted - visible - shed)
+
     lats = sorted([float(i.get("e2e_latency_ms", 0)) for i in items])
     res_set = sorted({str(i.get("resolution", "-")) for i in items})
 
-    sent_mb = max(0.0, (b_sent1 - b_sent0) / (1024 * 1024))
-    saved_mb = max(0.0, (b_saved1 - b_saved0) / (1024 * 1024))
-    total_raw_mb = sent_mb + saved_mb
-    avoided_pct = (saved_mb / total_raw_mb * 100.0) if total_raw_mb > 0 else 0.0
+    nft_mb = max(0.0, (nft_b1 - nft_b0) / (1024 * 1024))
+    nft_pkts = max(0, nft_p1 - nft_p0)
+    app_sent_mb = max(0.0, (b_sent1 - b_sent0) / (1024 * 1024))
+    app_saved_mb = max(0.0, (b_saved1 - b_saved0) / (1024 * 1024))
 
     raw_j = max(0.0, e1 - e0)
     avg_watts = raw_j / max(1.0, dt)
     net_j = max(0.0, raw_j - idle_w * dt)
-    j_per_seg = (net_j / len(items)) if items else 0.0
-    avg_cpu = sum(cpu_samples) / max(1, len(cpu_samples))
+    avg_edge_cpu = sum(edge_cpu_samples) / max(1, len(edge_cpu_samples))
+    avg_cloud_cpu = sum(cloud_cpu_samples) / max(1, len(cloud_cpu_samples))
 
     summary = {
+        "run_id": run_id,
         "scenario": name,
         "mode": mode,
         "resolutions": "+".join(res_set),
-        "segments": len(items),
+        "emitted": emitted,
+        "visible": visible,
+        "clips_sent": clips_sent,
+        "clips_filtered": clips_filtered,
+        "shed": shed,
+        "lost": lost,
         "p50_ms": percentile(lats, 0.50),
         "p95_ms": percentile(lats, 0.95),
-        "p99_ms": percentile(lats, 0.99),
-        "wan_sent_mb": round(sent_mb, 2),
-        "wan_saved_mb": round(saved_mb, 2),
-        "wan_avoided_pct": round(avoided_pct, 1),
+        "max_ms": round(max(lats) if lats else 0.0, 1),
+        "nft_wan_mb": round(nft_mb, 3),
+        "nft_wan_pkts": nft_pkts,
+        "app_sent_mb": round(app_sent_mb, 3),
+        "app_saved_mb": round(app_saved_mb, 3),
         "max_backlog": max_backlog,
         "recovery_s": round(recovery_s, 1),
         "peak_wss_mib": round(peak_wss, 1),
-        "avg_cpu_cores": round(avg_cpu, 3),
-        "raw_energy_j": round(raw_j, 1),
-        "avg_watts": round(avg_watts, 2),
-        "net_energy_j": round(net_j, 1),
-        "j_per_segment": round(j_per_seg, 1),
+        "edge_cpu_cores": round(avg_edge_cpu, 3),
+        "cloud_cpu_cores": round(avg_cloud_cpu, 3),
+        "host_rapl_raw_j": round(raw_j, 1),
+        "host_rapl_watts": round(avg_watts, 2),
+        "host_rapl_net_j": round(net_j, 1),
         "duration_s": round(dt, 1),
     }
     print(f"[result] {summary}")
     return summary, items
 
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--reps", type=int, default=1, help="Repetitions par scenario (1 pour test, 3+ pour officiel)")
+parser.add_argument("--seed", type=int, default=42)
+args = parser.parse_args()
+
 suite = pick_suite()
 print("[bench] Suite retenue :", [(c, p.name) for c, p in suite])
+log_chrony(OUT_DIR / "chrony_checks.log")
 idle_w = measure_idle_watts(10)
-print(f"[bench] Puissance idle mesuree : {idle_w:.2f} W")
+print(f"[bench] Puissance idle RAPL hote : {idle_w:.2f} W")
 
-scenarios = [
-    ("01_cloud_only", "cloud-only", 0, 0, 0),
-    ("02_cloud_only_5mbit", "cloud-only", 5, 0, 0),
-    ("03_edge_first", "edge-first", 0, 0, 0),
-    ("04_adaptive_hybrid", "adaptive-hybrid", 0, 0, 0),
-    ("05_adaptive_5mbit", "adaptive-hybrid", 5, 0, 10),
-    ("06_wan_cut_2min", "adaptive-hybrid", 0, 120, 0),
+base_scenarios = [
+    ("01_cloud_only_free", "cloud-only", 0, 0, 0, 0),
+    ("02_cloud_only_5mbit", "cloud-only", 5, 20, 0, 0),
+    ("03_edge_first_free", "edge-first", 0, 0, 0, 0),
+    ("04_adaptive_free", "adaptive-hybrid", 0, 0, 0, 0),
+    ("05_adaptive_5mbit_0pct", "adaptive-hybrid", 5, 20, 0, 0),
+    ("06_adaptive_5mbit_1pct", "adaptive-hybrid", 5, 100, 1, 0),
+    ("07_wan_cut_2min", "adaptive-hybrid", 0, 0, 0, 120),
 ]
 
+rng = random.Random(args.seed)
 summaries = []
 raw_rows = []
+
 try:
-    for sname, mode, wlim, csec, stag in scenarios:
-        summ, items = run_scenario(sname, mode, suite, idle_w, wan_limit=wlim, cut_sec=csec, stagger_sec=stag)
-        summaries.append(summ)
-        for it in items:
-            raw_rows.append({
-                "scenario": sname,
-                "segment_id": it.get("segment_id"),
-                "mode": it.get("mode"),
-                "resolution": it.get("resolution"),
-                "e2e_latency_ms": it.get("e2e_latency_ms"),
-                "language": it.get("language"),
-                "animals": ",".join(a.get("label", "") for a in it.get("animals_detected", [])),
-                "video_sent": it.get("video_sent"),
-            })
+    for rep in range(1, args.reps + 1):
+        order = list(base_scenarios)
+        rng.shuffle(order)
+        print(f"\n=== SERIE {rep}/{args.reps} (ordre aleatoire) ===")
+        for sname, mode, wlim, dms, lpct, csec in order:
+            summ, items = run_scenario(
+                rep, sname, mode, suite, idle_w,
+                wan_limit=wlim, delay_ms=dms, loss_pct=lpct, cut_sec=csec, stagger_sec=10,
+            )
+            summaries.append(summ)
+            for it in items:
+                raw_rows.append({
+                    "run_id": rep,
+                    "scenario": sname,
+                    "segment_id": it.get("segment_id"),
+                    "source_name": it.get("source_name", ""),
+                    "mode": it.get("mode"),
+                    "resolution": it.get("resolution"),
+                    "analysis": it.get("analysis"),
+                    "e2e_latency_ms": it.get("e2e_latency_ms"),
+                    "language": it.get("language"),
+                    "animals": ",".join(a.get("label", "") for a in it.get("animals_detected", [])),
+                    "video_sent": it.get("video_sent"),
+                })
 finally:
-    subprocess.run(["ssh", VM_HOST, "sudo /opt/vidp-edge/tc_limit.sh reset 192.168.122.1 8000"], stderr=subprocess.DEVNULL)
+    subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"], stderr=subprocess.DEVNULL)
+    subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_cut_2min.sh --restore {CLOUD_IP} {CLOUD_PORT}"], stderr=subprocess.DEVNULL)
     set_edge_mode("adaptive-hybrid")
 
-with open(OUT_DIR / "benchmark_summary.csv", "w", newline="") as f:
+with open(OUT_DIR / "benchmark_summary_v2.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(summaries[0].keys()))
     w.writeheader()
     w.writerows(summaries)
 
-with open(OUT_DIR / "benchmark_raw_segments.csv", "w", newline="") as f:
+with open(OUT_DIR / "benchmark_raw_segments_v2.csv", "w", newline="") as f:
     w = csv.DictWriter(f, fieldnames=list(raw_rows[0].keys()))
     w.writeheader()
     w.writerows(raw_rows)
 
-print("\n=== BENCHMARK TERMINE : monitoring/benchmark_summary.csv ===")
-for s in summaries:
-    print(s)
+print("\n=== BENCHMARK TERMINE : monitoring/benchmark_summary_v2.csv ===")

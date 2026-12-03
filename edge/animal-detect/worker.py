@@ -1,4 +1,5 @@
 import json
+import os
 import time
 from pathlib import Path
 
@@ -7,6 +8,7 @@ import numpy as np
 import onnxruntime as ort
 
 PROCESSED = Path("/data/processed")
+MOTION_FILE = Path("/data/policy/motion_thres")
 PROCESSED.mkdir(parents=True, exist_ok=True)
 
 ANIMAL_CLASSES = {
@@ -14,14 +16,30 @@ ANIMAL_CLASSES = {
     19: "cow", 20: "elephant", 21: "bear", 22: "zebra", 23: "giraffe",
 }
 CONF_THRES = 0.50
-MOTION_THRES = 2.0
+DEFAULT_MOTION_THRES = 2.0
 
-print("[animal] Chargement YOLOv8n ONNX...", flush=True)
+print("[animal] Chargement YOLOv8n ONNX (1 thread)...", flush=True)
 sess_opts = ort.SessionOptions()
-sess_opts.intra_op_num_threads = 2
+sess_opts.intra_op_num_threads = 1
+sess_opts.inter_op_num_threads = 1
 session = ort.InferenceSession("/app/yolov8n.onnx", sess_options=sess_opts, providers=["CPUExecutionProvider"])
 input_name = session.get_inputs()[0].name
 print("[animal] Pret.", flush=True)
+
+
+def atomic_write_text(dest: Path, text: str):
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, dest)
+
+
+def get_motion_thres() -> float:
+    if MOTION_FILE.exists():
+        try:
+            return float(MOTION_FILE.read_text().strip())
+        except ValueError:
+            pass
+    return DEFAULT_MOTION_THRES
 
 
 def letterbox(img: np.ndarray, size: int = 640) -> np.ndarray:
@@ -39,7 +57,7 @@ def detect_animals_in_image(img_bgr: np.ndarray):
     lb = letterbox(img_bgr, 640)
     img_rgb = cv2.cvtColor(lb, cv2.COLOR_BGR2RGB)
     blob = (img_rgb.astype(np.float32) / 255.0).transpose(2, 0, 1)[None, ...]
-    preds = session.run(None, {input_name: blob})[0][0].T  # (8400, 84)
+    preds = session.run(None, {input_name: blob})[0][0].T
 
     animal_ids = list(ANIMAL_CLASSES.keys())
     animal_scores = preds[:, [4 + cid for cid in animal_ids]]
@@ -65,9 +83,10 @@ def process_frames(split_file: Path):
 
     frames_dir = Path(m.get("frames_dir", ""))
     if not frames_dir.exists():
-        out_file.write_text(json.dumps({"animals_detected": [], "frames_scanned": 0, "frames_skipped": 0}))
+        atomic_write_text(out_file, json.dumps({"animals_detected": [], "frames_scanned": 0, "frames_skipped": 0}))
         return
 
+    motion_thres = get_motion_thres()
     best_animals = {}
     prev_gray = None
     scanned = 0
@@ -78,7 +97,7 @@ def process_frames(split_file: Path):
         if img is None:
             continue
         gray = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (160, 90))
-        if prev_gray is not None and np.mean(cv2.absdiff(prev_gray, gray)) < MOTION_THRES:
+        if prev_gray is not None and np.mean(cv2.absdiff(prev_gray, gray)) < motion_thres:
             skipped += 1
             continue
         prev_gray = gray
@@ -88,7 +107,7 @@ def process_frames(split_file: Path):
                 best_animals[label] = conf
 
     animals_list = [{"label": k, "confidence": v} for k, v in best_animals.items()]
-    out_file.write_text(json.dumps({"animals_detected": animals_list, "frames_scanned": scanned, "frames_skipped": skipped}))
+    atomic_write_text(out_file, json.dumps({"animals_detected": animals_list, "frames_scanned": scanned, "frames_skipped": skipped}))
     print(f"[animal] {seg_id} -> {animals_list} (scan={scanned}, skip={skipped})", flush=True)
 
 
@@ -98,4 +117,4 @@ while True:
             process_frames(sf)
         except Exception as e:
             print(f"[animal] Erreur {sf.name}: {e}", flush=True)
-    time.sleep(1)
+    time.sleep(0.5)
