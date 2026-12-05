@@ -9,6 +9,7 @@ from pathlib import Path
 QUEUE_DIR = Path(os.getenv("CLOUD_QUEUE_DIR", "/cloud_queue"))
 WORK_SHARED = Path("/data/processed")
 API_RESULT_URL = os.getenv("API_RESULT_URL", "http://api-aggregator:8000/internal/cloud_result")
+INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "")
 
 QUEUE_DIR.mkdir(parents=True, exist_ok=True)
 WORK_SHARED.mkdir(parents=True, exist_ok=True)
@@ -81,7 +82,7 @@ def process_task(task_file: Path):
     req = urllib.request.Request(
         API_RESULT_URL,
         data=payload,
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "X-Internal-Token": INTERNAL_TOKEN},
         method="POST",
     )
     with urllib.request.urlopen(req, timeout=15) as r:

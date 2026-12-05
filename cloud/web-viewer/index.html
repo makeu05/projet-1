@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VidP-Edge — Tableau de bord Vidéo</title>
+  <title>VidP-Edge : Tableau de bord Video</title>
   <style>
     body { font-family: system-ui, sans-serif; background: #0f172a; color: #e2e8f0; margin: 0; padding: 24px; }
     .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
@@ -25,11 +25,11 @@
 <body>
   <div class="topbar">
     <div>
-      <h1>VidP-Edge : Flux &amp; Métadonnées Cloud</h1>
+      <h1>VidP-Edge : Flux &amp; Metadonnees Cloud</h1>
       <span id="status">Chargement...</span>
     </div>
     <div>
-      <button onclick="load(true)">Rafraîchir</button>
+      <button onclick="load(true)">Rafraichir</button>
       <button class="danger" onclick="clearAll()">Vider l'historique</button>
     </div>
   </div>
@@ -39,9 +39,15 @@
     const API = "";
     const cardState = new Map();
 
+    function esc(v) {
+      return String(v ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
     function cleanVttText(vtt) {
       if (!vtt) return "";
-      return vtt.replace(/^WEBVTT\s*/i, "").trim();
+      return String(vtt).replace(/^WEBVTT\s*/i, "").trim();
     }
 
     function cardSignature(s) {
@@ -49,47 +55,51 @@
     }
 
     function renderCardInner(s) {
-      const animals = (s.animals_detected || []).map(a => `${a.label} (${Math.round((a.confidence || 0)*100)}%)`).join(", ") || "Aucun";
-      const videoUrl = s.s3_video_key ? `${API}/api/media/${s.s3_video_key}` : "";
-      const thumbUrl = s.s3_thumb_key ? `${API}/api/media/${s.s3_thumb_key}` : "";
-      const vttUrl = s.s3_subtitles_key ? `${API}/api/media/${s.s3_subtitles_key}` : "";
-      const subsText = cleanVttText(s.subtitles_vtt);
+      const animals = (s.animals_detected || []).map(a => `${esc(a.label)} (${Math.round((Number(a.confidence) || 0) * 100)}%)`).join(", ") || "Aucun";
+      const safeVideoKey = s.s3_video_key ? encodeURI(String(s.s3_video_key)) : "";
+      const safeThumbKey = s.s3_thumb_key ? encodeURI(String(s.s3_thumb_key)) : "";
+      const safeVttKey = s.s3_subtitles_key ? encodeURI(String(s.s3_subtitles_key)) : "";
+      const videoUrl = safeVideoKey ? `${API}/api/media/${safeVideoKey}` : "";
+      const thumbUrl = safeThumbKey ? `${API}/api/media/${safeThumbKey}` : "";
+      const vttUrl = safeVttKey ? `${API}/api/media/${safeVttKey}` : "";
+      const subsText = esc(cleanVttText(s.subtitles_vtt));
       const isProcessing = (s.status === "PROCESSING");
 
       let mediaHtml = "";
       if (videoUrl) {
         mediaHtml = `<video controls preload="metadata" crossorigin="anonymous">
-             <source src="${videoUrl}" type="video/mp4" />
-             ${vttUrl ? `<track label="Sous-titres" kind="subtitles" srclang="${s.language || 'fr'}" src="${vttUrl}" default />` : ""}
+             <source src="${esc(videoUrl)}" type="video/mp4" />
+             ${vttUrl ? `<track label="Sous-titres" kind="subtitles" srclang="${esc(s.language || 'fr')}" src="${esc(vttUrl)}" default />` : ""}
            </video>`;
       } else if (thumbUrl) {
-        mediaHtml = `<img class="thumb" src="${thumbUrl}" alt="Miniature Voie 1" />
-                     <div class="meta"><em>Miniature Voie 1 reçue (vidéo complète en attente Voie 2)</em></div>`;
+        mediaHtml = `<img class="thumb" src="${esc(thumbUrl)}" alt="Miniature Voie 1" />
+                     <div class="meta"><em>Miniature Voie 1 recue (video complete en attente Voie 2)</em></div>`;
       } else {
-        mediaHtml = `<div class="meta"><em>Télémétrie seule (aucun extrait vidéo envoyé)</em></div>`;
+        mediaHtml = `<div class="meta"><em>Telemetrie seule (aucun extrait video envoye)</em></div>`;
       }
 
       return `
-        <strong>${s.segment_id}</strong><br/>
-        <span class="badge ${isProcessing ? 'proc' : 'ok'}">${isProcessing ? 'En cours de traitement' : 'Traité'}</span>
-        <span class="badge">${s.mode} (${s.resolution || "-"})</span>
-        <span class="badge ${s.language ? 'ok' : ''}">Langue: ${s.language || "N/A"}</span>
+        <strong>${esc(s.segment_id)}</strong><br/>
+        <span class="badge ${isProcessing ? 'proc' : 'ok'}">${isProcessing ? 'En cours de traitement' : 'Traite'}</span>
+        <span class="badge">${esc(s.mode)} (${esc(s.resolution || "-")})</span>
+        <span class="badge ${s.language ? 'ok' : ''}">Langue: ${esc(s.language || "N/A")}</span>
         <span class="badge warn">Animaux: ${animals}</span>
         ${mediaHtml}
         ${subsText ? `<div class="subs"><strong>Sous-titres :</strong>\n${subsText}</div>` : ""}
         <div class="actions">
-          ${videoUrl ? `<a class="btn" href="${videoUrl}" download="${s.segment_id}.mp4">Télécharger vidéo</a>` : ""}
-          ${vttUrl ? `<a class="btn" href="${vttUrl}" download="${s.segment_id}.vtt">Télécharger .vtt</a>` : ""}
+          ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" download="${esc(s.segment_id)}.mp4">Telecharger video</a>` : ""}
+          ${vttUrl ? `<a class="btn" href="${esc(vttUrl)}" download="${esc(s.segment_id)}.vtt">Telecharger .vtt</a>` : ""}
         </div>
-        <div class="meta">Nœud: ${s.node_id} | Type: ${s.payload_type || "FULL_EVENT"} | Latence E2E: <b>${s.e2e_latency_ms || 0} ms</b></div>
+        <div class="meta">Noeud: ${esc(s.node_id)} | Type: ${esc(s.payload_type || "FULL_EVENT")} | Latence E2E: <b>${Number(s.e2e_latency_ms || 0)} ms</b></div>
       `;
     }
 
     async function load(force = false) {
       try {
         const res = await fetch(`${API}/api/segments`);
+        if (!res.ok) throw new Error("HTTP " + res.status);
         const data = await res.json();
-        document.getElementById("status").textContent = `${data.items.length} segment(s) reçu(s)`;
+        document.getElementById("status").textContent = `${data.items.length} segment(s) recu(s)`;
         const grid = document.getElementById("grid");
 
         if (force) {
@@ -108,19 +118,23 @@
             grid.prepend(div);
             cardState.set(s.segment_id, sig);
           } else if (cardState.get(s.segment_id) !== sig) {
-            // Met a jour la carte si elle passe de PROCESSING (miniature) a COMPLETED (video)
             existingEl.innerHTML = renderCardInner(s);
             cardState.set(s.segment_id, sig);
           }
         }
       } catch (e) {
-        document.getElementById("status").textContent = "Erreur de connexion à l'API Cloud.";
+        document.getElementById("status").textContent = "Erreur de connexion a l'API Cloud.";
       }
     }
 
     async function clearAll() {
-      const tok = prompt("Jeton admin requis (X-Admin-Token) :") || "";
-      await fetch(`${API}/api/segments`, { method: "DELETE", headers: { "X-Admin-Token": tok } });
+      const tok = prompt("Jeton admin requis (X-Admin-Token) :");
+      if (!tok) return;
+      const res = await fetch(`${API}/api/segments`, { method: "DELETE", headers: { "X-Admin-Token": tok } });
+      if (!res.ok) {
+        alert("Suppression refusee (HTTP " + res.status + ").");
+        return;
+      }
       load(true);
     }
 

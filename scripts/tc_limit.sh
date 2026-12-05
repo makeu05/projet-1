@@ -3,7 +3,7 @@ set -euo pipefail
 
 ACTION="${1:-5}"
 CLOUD_IP="${2:-192.168.122.1}"
-CLOUD_PORT="${3:-8000}"
+CLOUD_PORT="${3:-8082}"
 DELAY_MS="${4:-0}"
 LOSS_PCT="${5:-0}"
 
