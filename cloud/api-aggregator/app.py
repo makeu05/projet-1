@@ -152,6 +152,7 @@ class CloudResultPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
     segment_id: str = Field(pattern=r"^[A-Za-z0-9._-]{1,128}$")
     audio_only: bool = False
+    analysis: str = Field(default="ok", max_length=32)
     language: str = Field(default="", max_length=16)
     has_speech: bool = False
     subtitles_vtt: str = Field(default="", max_length=65536)
@@ -536,7 +537,7 @@ def submit_cloud_result(
         ),
         ExpressionAttributeNames={"#lang": "language", "#st": "status"},
         ExpressionAttributeValues={
-            ":a": "ok",
+            ":a": res.analysis,
             ":st": final_status,
             ":lg": res.language,
             ":hs": res.has_speech,

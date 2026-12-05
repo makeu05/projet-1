@@ -58,6 +58,7 @@
         - /opt/vidp-edge/data
         - /opt/vidp-edge/data/inbox
         - /opt/vidp-edge/data/done
+        - /opt/vidp-edge/data/done/failed
         - /opt/vidp-edge/data/buffer
         - /opt/vidp-edge/data/buffer/clips
         - /opt/vidp-edge/data/policy
@@ -82,6 +83,7 @@
       loop:
         - /opt/vidp-edge/data/inbox
         - /opt/vidp-edge/data/done
+        - /opt/vidp-edge/data/done/failed
 
     - name: Copier les microservices Edge sur la VM
       ansible.builtin.copy:

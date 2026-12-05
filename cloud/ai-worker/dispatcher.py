@@ -13,7 +13,13 @@ INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "")
 
 QUEUE_DIR.mkdir(parents=True, exist_ok=True)
 WORK_SHARED.mkdir(parents=True, exist_ok=True)
-print("[cloud-dispatcher] Pret (full + audio_only).", flush=True)
+print("[cloud-dispatcher] Pret (atomique + gestion timeout).", flush=True)
+
+
+def atomic_write_text(dest: Path, text: str):
+    tmp = dest.with_name(dest.name + ".tmp")
+    tmp.write_text(text)
+    os.replace(tmp, dest)
 
 
 def process_task(task_file: Path):
@@ -28,30 +34,38 @@ def process_task(task_file: Path):
     lang_f = WORK_SHARED / f"{seg_id}.lang.json"
     anim_f = WORK_SHARED / f"{seg_id}.anim.json"
 
+    timed_out = False
     if audio_only:
         src_wav = Path(task["wav_path"])
-        shutil.copy2(src_wav, out_wav)
+        tmp_wav = out_wav.with_name(out_wav.name + ".tmp")
+        shutil.copy2(src_wav, tmp_wav)
+        os.replace(tmp_wav, out_wav)
         src_wav.unlink(missing_ok=True)
-        split_file.write_text(json.dumps({
+        atomic_write_text(split_file, json.dumps({
             "segment_id": seg_id,
             "wav_path": str(out_wav),
             "frames_dir": "",
+            "skip_animal": True,
         }))
         deadline = time.monotonic() + 60.0
         while time.monotonic() < deadline and not lang_f.exists():
             time.sleep(0.25)
+        timed_out = not lang_f.exists()
     else:
         vpath = Path(task["video_path"])
         frames_dir.mkdir(exist_ok=True)
+        tmp_wav = out_wav.with_name(out_wav.name + ".tmp")
         subprocess.run(
-            ["ffmpeg", "-y", "-i", str(vpath), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(out_wav)],
+            ["ffmpeg", "-y", "-i", str(vpath), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(tmp_wav)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
+        if tmp_wav.exists():
+            os.replace(tmp_wav, out_wav)
         subprocess.run(
             ["ffmpeg", "-y", "-i", str(vpath), "-vf", "fps=1", str(frames_dir / "f_%03d.jpg")],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
-        split_file.write_text(json.dumps({
+        atomic_write_text(split_file, json.dumps({
             "segment_id": seg_id,
             "wav_path": str(out_wav),
             "frames_dir": str(frames_dir),
@@ -59,6 +73,7 @@ def process_task(task_file: Path):
         deadline = time.monotonic() + 60.0
         while time.monotonic() < deadline and not (lang_f.exists() and anim_f.exists()):
             time.sleep(0.25)
+        timed_out = not (lang_f.exists() and anim_f.exists())
         vpath.unlink(missing_ok=True)
 
     lang_res = json.loads(lang_f.read_text()) if lang_f.exists() else {}
@@ -71,11 +86,12 @@ def process_task(task_file: Path):
     payload = json.dumps({
         "segment_id": seg_id,
         "audio_only": audio_only,
+        "analysis": "cloud_timeout" if timed_out else "ok",
         "language": lang_res.get("language", ""),
         "has_speech": has_speech,
         "subtitles_vtt": lang_res.get("subtitles_vtt", ""),
         "animals_detected": animals,
-        "has_relevant_event": bool(has_speech or animals),
+        "has_relevant_event": bool(has_speech or animals or timed_out),
         "cloud_ai_ms": elapsed_ms,
     }).encode("utf-8")
 
@@ -88,11 +104,15 @@ def process_task(task_file: Path):
     with urllib.request.urlopen(req, timeout=15) as r:
         r.read()
 
-    print(f"[cloud-dispatcher] {seg_id} (audio_only={audio_only}) -> lang={lang_res.get('language','')} animals={animals} ({elapsed_ms} ms)", flush=True)
+    print(f"[cloud-dispatcher] {seg_id} (audio_only={audio_only}, timeout={timed_out}) -> lang={lang_res.get('language','')} animals={animals} ({elapsed_ms} ms)", flush=True)
 
-    for p in (out_wav, lang_f, anim_f, split_file, task_file):
-        p.unlink(missing_ok=True)
-    shutil.rmtree(frames_dir, ignore_errors=True)
+    # Retirer split_file d'abord pour empecher tout worker de demarrer dessus avant nettoyage
+    split_file.unlink(missing_ok=True)
+    if not timed_out:
+        for p in (out_wav, lang_f, anim_f):
+            p.unlink(missing_ok=True)
+        shutil.rmtree(frames_dir, ignore_errors=True)
+    task_file.unlink(missing_ok=True)
 
 
 while True:

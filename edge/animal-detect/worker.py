@@ -15,7 +15,7 @@ ANIMAL_CLASSES = {
     14: "bird", 15: "cat", 16: "dog", 17: "horse", 18: "sheep",
     19: "cow", 20: "elephant", 21: "bear", 22: "zebra", 23: "giraffe",
 }
-CONF_THRES = 0.50
+CONF_THRES = float(os.getenv("CONF_THRES", "0.50"))
 DEFAULT_MOTION_THRES = 2.0
 
 print("[animal] Chargement YOLOv8n ONNX (1 thread)...", flush=True)
@@ -36,7 +36,7 @@ def atomic_write_text(dest: Path, text: str):
 def get_motion_thres() -> float:
     if MOTION_FILE.exists():
         try:
-            return float(MOTION_FILE.read_text().strip())
+            return max(0.0, min(50.0, float(MOTION_FILE.read_text().strip())))
         except ValueError:
             pass
     return DEFAULT_MOTION_THRES
@@ -81,8 +81,12 @@ def process_frames(split_file: Path):
     if out_file.exists():
         return
 
-    frames_dir = Path(m.get("frames_dir", ""))
-    if not frames_dir.exists():
+    if m.get("skip_animal"):
+        return
+
+    raw_dir = m.get("frames_dir", "")
+    frames_dir = Path(raw_dir) if raw_dir else None
+    if not frames_dir or not frames_dir.exists():
         atomic_write_text(out_file, json.dumps({"animals_detected": [], "frames_scanned": 0, "frames_skipped": 0}))
         return
 
