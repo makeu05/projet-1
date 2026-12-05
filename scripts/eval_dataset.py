@@ -58,7 +58,8 @@ items = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())[
 # 4. Bilan par categorie
 stats = defaultdict(lambda: {"segs": 0, "with_animal": 0, "with_speech": 0, "video_sent": 0, "langs": set(), "animals": set(), "latencies": []})
 for s in items:
-    cat = s["segment_id"].split("__")[0] if "__" in s["segment_id"] else "unknown"
+    src = s.get("source_name") or s["segment_id"]
+    cat = src.split("__")[0] if "__" in src else "unknown"
     st = stats[cat]
     st["segs"] += 1
     if s.get("animals_detected"):

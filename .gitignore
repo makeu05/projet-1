@@ -16,3 +16,7 @@ __pycache__/
 dataset/
 deploy/inventory.aws.ini
 .terraform.lock.hcl
+.vault_pass
+infra/.terraform/
+infra/*.tfstate
+infra/*.tfstate.backup

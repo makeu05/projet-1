@@ -1,7 +1,10 @@
+import hmac
 import json
 import os
+import shutil
 import time
 from decimal import Decimal
+from pathlib import Path
 from typing import Optional
 
 import boto3
@@ -10,13 +13,19 @@ from botocore.exceptions import ClientError
 from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 
 AWS_ENDPOINT_URL = os.getenv("AWS_ENDPOINT_URL") or None
 AWS_REGION = os.getenv("AWS_DEFAULT_REGION", "eu-west-3")
 S3_BUCKET = os.getenv("S3_BUCKET", "vidp-videos")
 DDB_TABLE = os.getenv("DDB_TABLE", "vidp-metadata")
-EDGE_NODE_TOKEN = os.getenv("EDGE_NODE_TOKEN", "dev-edge-token-change-me")
+EDGE_NODE_TOKEN = os.getenv("EDGE_NODE_TOKEN", "")
+ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
+ENABLE_ADMIN = os.getenv("ENABLE_ADMIN", "true").lower() == "true"
+ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "http://localhost:8082")
+CLOUD_QUEUE_DIR = Path(os.getenv("CLOUD_QUEUE_DIR", "/cloud_queue"))
+CLOUD_QUEUE_DIR.mkdir(parents=True, exist_ok=True)
 
 s3 = boto3.client(
     "s3",
@@ -27,17 +36,59 @@ s3 = boto3.client(
 dynamodb = boto3.resource("dynamodb", endpoint_url=AWS_ENDPOINT_URL, region_name=AWS_REGION)
 table = dynamodb.Table(DDB_TABLE)
 
+
+def ensure_local_resources():
+    if not AWS_ENDPOINT_URL:
+        return
+    for _ in range(25):
+        try:
+            try:
+                s3.head_bucket(Bucket=S3_BUCKET)
+            except ClientError:
+                if AWS_REGION == "us-east-1":
+                    s3.create_bucket(Bucket=S3_BUCKET)
+                else:
+                    s3.create_bucket(Bucket=S3_BUCKET, CreateBucketConfiguration={"LocationConstraint": AWS_REGION})
+            existing = dynamodb.meta.client.list_tables().get("TableNames", [])
+            if DDB_TABLE not in existing:
+                dynamodb.create_table(
+                    TableName=DDB_TABLE,
+                    AttributeDefinitions=[{"AttributeName": "segment_id", "AttributeType": "S"}],
+                    KeySchema=[{"AttributeName": "segment_id", "KeyType": "HASH"}],
+                    BillingMode="PAY_PER_REQUEST",
+                )
+            print("[api] S3 et DynamoDB prets.", flush=True)
+            return
+        except Exception as e:
+            print(f"[api] Attente Floci ({e})...", flush=True)
+            time.sleep(2)
+
+
+ensure_local_resources()
+
 SEGMENTS_RECEIVED = Counter("vidp_segments_received_total", "Segments recus par l'API Cloud", ["mode", "resolution"])
-SEGMENTS_DEDUP = Counter("vidp_segments_deduplicated_total", "Segments ignores car deja enregistres")
+MEDIA_UPLOADED = Counter("vidp_media_uploaded_total", "Clips MP4 recus en Voie 2", ["mode"])
+BATCH_RECEIVED = Counter("vidp_batches_received_total", "Micro-batches telemetrie recus")
+SEGMENTS_DEDUP = Counter("vidp_segments_deduplicated_total", "Doublons identiques absorbes")
+SEGMENTS_CONFLICT = Counter("vidp_api_conflicts_total", "Conflits 409 (meme id, contenu different)")
 E2E_LATENCY = Histogram(
     "vidp_e2e_latency_seconds",
-    "Latence evenement -> reception Cloud",
+    "Latence evenement -> visibilite finale Cloud",
     ["mode"],
-    buckets=[0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 30.0, 60.0, 180.0],
+    buckets=[0.1, 0.25, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0, 40.0, 60.0, 120.0, 180.0],
 )
 
 app = FastAPI(title="VidP-Edge Cloud Aggregator")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[ALLOWED_ORIGIN],
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["*"],
+)
+
+
+def same_token(a: Optional[str], b: str) -> bool:
+    return bool(a) and bool(b) and hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
 def _clean_decimals(obj):
@@ -48,6 +99,21 @@ def _clean_decimals(obj):
     if isinstance(obj, Decimal):
         return int(obj) if obj % 1 == 0 else float(obj)
     return obj
+
+
+class CloudResultPayload(BaseModel):
+    segment_id: str
+    audio_only: bool = False
+    language: str = ""
+    has_speech: bool = False
+    subtitles_vtt: str = ""
+    animals_detected: list = []
+    has_relevant_event: bool = False
+    cloud_ai_ms: int = 0
+
+
+class TelemetryBatchPayload(BaseModel):
+    items: list[dict]
 
 
 @app.get("/health")
@@ -64,10 +130,12 @@ def metrics():
 async def ingest_segment(
     metadata: str = Form(...),
     video: Optional[UploadFile] = File(None),
+    thumbnail: Optional[UploadFile] = File(None),
+    audio: Optional[UploadFile] = File(None),
     subtitles: Optional[UploadFile] = File(None),
     x_node_token: Optional[str] = Header(None),
 ):
-    if x_node_token != EDGE_NODE_TOKEN:
+    if not same_token(x_node_token, EDGE_NODE_TOKEN):
         raise HTTPException(status_code=401, detail="Invalid node token")
 
     try:
@@ -79,17 +147,46 @@ async def ingest_segment(
     if not segment_id:
         raise HTTPException(status_code=400, detail="Missing segment_id")
 
-    now_ms = int(time.time() * 1000)
-    event_ts_ms = int(meta.get("event_ts_ms", now_ms))
+    event_ts_ms = int(meta.get("event_ts_ms", int(time.time() * 1000)))
     mode = str(meta.get("mode", "unknown"))
     resolution = str(meta.get("resolution", "unknown"))
+    payload_type = str(meta.get("payload_type", "FULL_EVENT"))
+    needs_cloud_full = (meta.get("analysis") == "cloud-pending")
+    needs_cloud_audio = bool(meta.get("offload_audio")) or (payload_type == "OFFLOAD_AUDIO")
 
-    video_key = None
+    existing = table.get_item(Key={"segment_id": segment_id}, ConsistentRead=True).get("Item")
+    if existing:
+        if existing.get("content_hash") == meta.get("content_hash"):
+            SEGMENTS_DEDUP.inc()
+            return {"status": "duplicate_ignored", "segment_id": segment_id}
+        SEGMENTS_CONFLICT.inc()
+        raise HTTPException(status_code=409, detail="Content conflict for existing segment_id")
+
+    thumb_key = ""
+    if thumbnail is not None:
+        thumb_key = f"thumbs/{segment_id}.jpg"
+        s3.upload_fileobj(thumbnail.file, S3_BUCKET, thumb_key, ExtraArgs={"ContentType": "image/jpeg"})
+
+    video_key = ""
+    local_tmp_mp4 = None
     if video is not None:
         video_key = f"videos/{segment_id}.mp4"
-        s3.upload_fileobj(video.file, S3_BUCKET, video_key, ExtraArgs={"ContentType": "video/mp4"})
+        if needs_cloud_full:
+            local_tmp_mp4 = CLOUD_QUEUE_DIR / f"{segment_id}.mp4.part"
+            with open(local_tmp_mp4, "wb") as out_f:
+                shutil.copyfileobj(video.file, out_f)
+            with open(local_tmp_mp4, "rb") as s3_f:
+                s3.upload_fileobj(s3_f, S3_BUCKET, video_key, ExtraArgs={"ContentType": "video/mp4"})
+        else:
+            s3.upload_fileobj(video.file, S3_BUCKET, video_key, ExtraArgs={"ContentType": "video/mp4"})
 
-    sub_key = None
+    local_tmp_wav = None
+    if audio is not None and needs_cloud_audio:
+        local_tmp_wav = CLOUD_QUEUE_DIR / f"{segment_id}.wav.part"
+        with open(local_tmp_wav, "wb") as out_w:
+            shutil.copyfileobj(audio.file, out_w)
+
+    sub_key = ""
     if subtitles is not None:
         sub_key = f"subtitles/{segment_id}.vtt"
         s3.upload_fileobj(subtitles.file, S3_BUCKET, sub_key, ExtraArgs={"ContentType": "text/vtt"})
@@ -102,25 +199,237 @@ async def ingest_segment(
             ContentType="text/vtt",
         )
 
+    # Statut en 2 temps : PROCESSING si le MP4 (Voie 2) ou l'IA Cloud est encore attendu
+    expect_media = (video is None) and bool(meta.get("expect_media", payload_type in ("FULL_EVENT", "OFFLOAD_AUDIO") and meta.get("video_sent", True)))
+    if needs_cloud_full or needs_cloud_audio or expect_media:
+        init_status = "PROCESSING"
+        init_media_status = "COMPLETED" if video is not None else ("PENDING" if expect_media else "NONE")
+    else:
+        init_status = "COMPLETED"
+        init_media_status = "COMPLETED" if video is not None else "NONE"
+
     item = {
         **meta,
-        "cloud_received_ts_ms": now_ms,
-        "e2e_latency_ms": max(0, now_ms - event_ts_ms),
-        "s3_video_key": video_key or "",
-        "s3_subtitles_key": sub_key or "",
+        "status": init_status,
+        "media_status": init_media_status,
+        "s3_video_key": video_key,
+        "s3_thumb_key": thumb_key,
+        "s3_subtitles_key": sub_key,
     }
 
     try:
         table.put_item(Item=item, ConditionExpression="attribute_not_exists(segment_id)")
     except ClientError as e:
+        for tmp_f in (local_tmp_mp4, local_tmp_wav):
+            if tmp_f and tmp_f.exists():
+                tmp_f.unlink(missing_ok=True)
         if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
-            SEGMENTS_DEDUP.inc()
-            return {"status": "duplicate_ignored", "segment_id": segment_id}
+            existing = table.get_item(Key={"segment_id": segment_id}, ConsistentRead=True).get("Item")
+            if existing and existing.get("content_hash") == meta.get("content_hash"):
+                SEGMENTS_DEDUP.inc()
+                return {"status": "duplicate_ignored", "segment_id": segment_id}
+            SEGMENTS_CONFLICT.inc()
+            raise HTTPException(status_code=409, detail="Content conflict for existing segment_id")
         raise HTTPException(status_code=500, detail=str(e))
 
+    now_ms = int(time.time() * 1000)
+    if needs_cloud_full and local_tmp_mp4 and local_tmp_mp4.exists():
+        final_mp4 = CLOUD_QUEUE_DIR / f"{segment_id}.mp4"
+        shutil.move(str(local_tmp_mp4), str(final_mp4))
+        (CLOUD_QUEUE_DIR / f"{segment_id}.task.json").write_text(
+            json.dumps({"segment_id": segment_id, "audio_only": False, "video_path": str(final_mp4), "event_ts_ms": event_ts_ms, "mode": mode})
+        )
+        table.update_item(
+            Key={"segment_id": segment_id},
+            UpdateExpression="SET cloud_received_ts_ms=:r",
+            ExpressionAttributeValues={":r": now_ms},
+        )
+        SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
+        return {"status": "queued_cloud", "segment_id": segment_id}
+
+    if needs_cloud_audio and local_tmp_wav and local_tmp_wav.exists():
+        final_wav = CLOUD_QUEUE_DIR / f"{segment_id}.wav"
+        shutil.move(str(local_tmp_wav), str(final_wav))
+        (CLOUD_QUEUE_DIR / f"{segment_id}.task.json").write_text(
+            json.dumps({"segment_id": segment_id, "audio_only": True, "wav_path": str(final_wav), "event_ts_ms": event_ts_ms, "mode": mode})
+        )
+        table.update_item(
+            Key={"segment_id": segment_id},
+            UpdateExpression="SET cloud_received_ts_ms=:r, cloud_first_seen_ts_ms=:r",
+            ExpressionAttributeValues={":r": now_ms},
+        )
+        SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
+        return {"status": "queued_cloud_audio", "segment_id": segment_id}
+
+    latency_ms = max(0, now_ms - event_ts_ms)
+    table.update_item(
+        Key={"segment_id": segment_id},
+        UpdateExpression="SET cloud_received_ts_ms=:r, cloud_visible_ts_ms=:v, e2e_latency_ms=:l",
+        ExpressionAttributeValues={":r": now_ms, ":v": now_ms, ":l": latency_ms},
+    )
     SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
-    E2E_LATENCY.labels(mode=mode).observe(max(0.0, (now_ms - event_ts_ms) / 1000.0))
-    return {"status": "stored", "segment_id": segment_id, "e2e_latency_ms": item["e2e_latency_ms"]}
+    if init_status == "COMPLETED":
+        E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
+    return {"status": "stored_meta" if init_status == "PROCESSING" else "stored", "segment_id": segment_id, "e2e_latency_ms": latency_ms}
+
+
+@app.post("/api/segments/{segment_id}/media")
+async def upload_segment_media(
+    segment_id: str,
+    video: UploadFile = File(...),
+    content_hash: Optional[str] = Form(None),
+    x_node_token: Optional[str] = Header(None),
+):
+    if not same_token(x_node_token, EDGE_NODE_TOKEN):
+        raise HTTPException(status_code=401, detail="Invalid node token")
+
+    existing = table.get_item(Key={"segment_id": segment_id}, ConsistentRead=True).get("Item")
+    if not existing:
+        raise HTTPException(status_code=404, detail="Segment metadata not found")
+
+    if content_hash and existing.get("content_hash") and existing.get("content_hash") != content_hash:
+        SEGMENTS_CONFLICT.inc()
+        raise HTTPException(status_code=409, detail="Content hash mismatch on media upload")
+
+    if existing.get("media_status") == "COMPLETED":
+        SEGMENTS_DEDUP.inc()
+        return {"status": "duplicate_ignored", "segment_id": segment_id}
+
+    video_key = f"videos/{segment_id}.mp4"
+    s3.upload_fileobj(video.file, S3_BUCKET, video_key, ExtraArgs={"ContentType": "video/mp4"})
+
+    now_ms = int(time.time() * 1000)
+    event_ts_ms = int(existing.get("event_ts_ms", now_ms))
+    latency_ms = max(0, now_ms - event_ts_ms)
+    mode = str(existing.get("mode", "unknown"))
+
+    still_waiting_ai = existing.get("analysis") in ("cloud-pending", "cloud-audio-pending")
+    new_status = "PROCESSING" if still_waiting_ai else "COMPLETED"
+
+    table.update_item(
+        Key={"segment_id": segment_id},
+        UpdateExpression="SET s3_video_key=:vk, media_status=:ms, #st=:st, video_sent=:vs, cloud_visible_ts_ms=:cv, e2e_latency_ms=:el",
+        ExpressionAttributeNames={"#st": "status"},
+        ExpressionAttributeValues={
+            ":vk": video_key,
+            ":ms": "COMPLETED",
+            ":st": new_status,
+            ":vs": True,
+            ":cv": now_ms,
+            ":el": latency_ms,
+        },
+    )
+    MEDIA_UPLOADED.labels(mode=mode).inc()
+    if new_status == "COMPLETED":
+        E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
+    return {"status": "media_stored", "segment_id": segment_id, "e2e_latency_ms": latency_ms}
+
+
+@app.post("/api/segments/batch")
+def ingest_telemetry_batch(
+    batch: TelemetryBatchPayload,
+    x_node_token: Optional[str] = Header(None),
+):
+    if not same_token(x_node_token, EDGE_NODE_TOKEN):
+        raise HTTPException(status_code=401, detail="Invalid node token")
+    if len(batch.items) > 25:
+        raise HTTPException(status_code=400, detail="Batch too large (max 25)")
+
+    now_ms = int(time.time() * 1000)
+    stored, duplicates = 0, 0
+    for raw_meta in batch.items:
+        meta = json.loads(json.dumps(raw_meta), parse_float=Decimal)
+        seg_id = meta.get("segment_id")
+        if not seg_id:
+            continue
+        event_ts_ms = int(meta.get("event_ts_ms", now_ms))
+        latency_ms = max(0, now_ms - event_ts_ms)
+        mode = str(meta.get("mode", "unknown"))
+        resolution = str(meta.get("resolution", "unknown"))
+
+        item = {
+            **meta,
+            "status": "COMPLETED",
+            "media_status": "NONE",
+            "s3_video_key": "",
+            "s3_thumb_key": "",
+            "s3_subtitles_key": "",
+            "cloud_received_ts_ms": now_ms,
+            "cloud_visible_ts_ms": now_ms,
+            "e2e_latency_ms": latency_ms,
+        }
+        try:
+            table.put_item(Item=item, ConditionExpression="attribute_not_exists(segment_id)")
+            stored += 1
+            SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
+            E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                duplicates += 1
+                SEGMENTS_DEDUP.inc()
+            else:
+                raise HTTPException(status_code=500, detail=str(e))
+
+    BATCH_RECEIVED.inc()
+    return {"status": "batch_ok", "stored": stored, "duplicates": duplicates}
+
+
+@app.post("/internal/cloud_result")
+def submit_cloud_result(res: CloudResultPayload):
+    existing = table.get_item(Key={"segment_id": res.segment_id}, ConsistentRead=True).get("Item")
+    if not existing:
+        raise HTTPException(status_code=404, detail="Segment not found")
+
+    sub_key = existing.get("s3_subtitles_key", "")
+    if res.subtitles_vtt:
+        sub_key = f"subtitles/{res.segment_id}.vtt"
+        s3.put_object(
+            Bucket=S3_BUCKET,
+            Key=sub_key,
+            Body=res.subtitles_vtt.encode("utf-8"),
+            ContentType="text/vtt",
+        )
+
+    visible_ms = int(time.time() * 1000)
+    event_ts_ms = int(existing.get("event_ts_ms", visible_ms))
+    latency_ms = max(0, visible_ms - event_ts_ms)
+    mode = str(existing.get("mode", "cloud-only"))
+
+    if res.audio_only:
+        animals_dec = existing.get("animals_detected", [])
+        relevant = bool(res.has_speech or len(animals_dec) > 0)
+    else:
+        animals_dec = json.loads(json.dumps(res.animals_detected), parse_float=Decimal)
+        relevant = res.has_relevant_event
+
+    media_pending = (existing.get("media_status") == "PENDING")
+    final_status = "PROCESSING" if media_pending else "COMPLETED"
+
+    table.update_item(
+        Key={"segment_id": res.segment_id},
+        UpdateExpression=(
+            "SET analysis=:a, #st=:st, #lang=:lg, has_speech=:hs, subtitles_vtt=:sv, "
+            "s3_subtitles_key=:sk, animals_detected=:ad, has_relevant_event=:hr, "
+            "cloud_ai_ms=:cm, cloud_visible_ts_ms=:cv, e2e_latency_ms=:el"
+        ),
+        ExpressionAttributeNames={"#lang": "language", "#st": "status"},
+        ExpressionAttributeValues={
+            ":a": "ok",
+            ":st": final_status,
+            ":lg": res.language,
+            ":hs": res.has_speech,
+            ":sv": res.subtitles_vtt,
+            ":sk": sub_key,
+            ":ad": animals_dec,
+            ":hr": relevant,
+            ":cm": res.cloud_ai_ms,
+            ":cv": visible_ms,
+            ":el": latency_ms,
+        },
+    )
+    if final_status == "COMPLETED":
+        E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
+    return {"status": "updated", "segment_id": res.segment_id, "e2e_latency_ms": latency_ms}
 
 
 @app.get("/api/segments")
@@ -132,8 +441,26 @@ def list_segments():
         resp = table.scan(ExclusiveStartKey=resp["LastEvaluatedKey"])
         raw_items.extend(resp.get("Items", []))
     items = [_clean_decimals(i) for i in raw_items]
-    items.sort(key=lambda x: x.get("cloud_received_ts_ms", 0), reverse=True)
+    items.sort(key=lambda x: x.get("cloud_visible_ts_ms", x.get("cloud_received_ts_ms", 0)), reverse=True)
     return {"items": items}
+
+
+@app.delete("/api/segments")
+def delete_all_segments(x_admin_token: Optional[str] = Header(None)):
+    if not ENABLE_ADMIN or not same_token(x_admin_token, ADMIN_TOKEN):
+        raise HTTPException(status_code=403, detail="Admin disabled or invalid admin token")
+    resp = table.scan(ProjectionExpression="segment_id")
+    items = list(resp.get("Items", []))
+    while "LastEvaluatedKey" in resp:
+        resp = table.scan(ProjectionExpression="segment_id", ExclusiveStartKey=resp["LastEvaluatedKey"])
+        items.extend(resp.get("Items", []))
+    deleted = 0
+    for item in items:
+        table.delete_item(Key={"segment_id": item["segment_id"]})
+        deleted += 1
+    for p in CLOUD_QUEUE_DIR.iterdir():
+        p.unlink(missing_ok=True)
+    return {"deleted": deleted}
 
 
 @app.get("/api/media/{key:path}")
@@ -143,13 +470,3 @@ def get_media(key: str):
     except ClientError:
         raise HTTPException(status_code=404, detail="Media not found")
     return StreamingResponse(obj["Body"], media_type=obj.get("ContentType", "application/octet-stream"))
-
-
-@app.delete("/api/segments")
-def delete_all_segments():
-    resp = table.scan(ProjectionExpression="segment_id")
-    deleted = 0
-    for item in resp.get("Items", []):
-        table.delete_item(Key={"segment_id": item["segment_id"]})
-        deleted += 1
-    return {"deleted": deleted}

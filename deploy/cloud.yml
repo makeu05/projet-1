@@ -1,0 +1,214 @@
+---
+- name: Provisionner le plan Cloud VidP-Edge (Zero-Trust & Hardened)
+  hosts: cloud
+  become: true
+
+  tasks:
+    - name: Verifier si Docker, Compose v2 et chrony sont deja installes
+      ansible.builtin.shell: command -v docker chronyc curl jq >/dev/null 2>&1
+      register: cloud_tools_check
+      changed_when: false
+      failed_when: false
+
+    - name: Installer Docker, Compose v2 et chrony sur machine vierge
+      ansible.builtin.apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - chrony
+          - curl
+          - jq
+        state: present
+        update_cache: true
+      when: cloud_tools_check.rc != 0
+
+    - name: Activer docker et chrony
+      ansible.builtin.service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop:
+        - docker
+        - chrony
+
+    - name: Ajouter l'utilisateur au groupe docker
+      ansible.builtin.user:
+        name: "{{ ansible_user }}"
+        groups: docker
+        append: true
+
+    - name: Creer l'arborescence /opt/vidp-cloud
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+      loop:
+        - /opt/vidp-cloud
+        - /opt/vidp-cloud/src/cloud
+        - /opt/vidp-cloud/src/edge
+
+    - name: Synchroniser les sources Cloud et les workers IA partages
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../{{ item.src }}"
+        dest: "/opt/vidp-cloud/src/{{ item.dest }}"
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0755"
+      loop:
+        - { src: "cloud/", dest: "cloud/" }
+        - { src: "edge/downscale-splitter/", dest: "edge/downscale-splitter/" }
+        - { src: "edge/lang-subtitle/", dest: "edge/lang-subtitle/" }
+        - { src: "edge/animal-detect/", dest: "edge/animal-detect/" }
+
+    - name: Ecrire le fichier .env Cloud (droits 0600, jetons depuis Ansible Vault)
+      ansible.builtin.copy:
+        dest: /opt/vidp-cloud/.env
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0600"
+        content: |
+          AWS_DEFAULT_REGION={{ aws_region }}
+          S3_BUCKET={{ s3_bucket }}
+          DDB_TABLE={{ ddb_table }}
+          EDGE_NODE_TOKEN={{ cloud_edge_node_token }}
+          ADMIN_TOKEN={{ cloud_admin_token }}
+          ENABLE_ADMIN=true
+          ALLOWED_ORIGIN={{ allowed_origin }}
+          CLOUD_QUEUE_DIR=/cloud_queue
+          {% if use_local_floci | bool %}
+          AWS_ENDPOINT_URL=http://floci:4566
+          AWS_ACCESS_KEY_ID=test
+          AWS_SECRET_ACCESS_KEY=test
+          {% endif %}
+
+    - name: Deployer le docker-compose Cloud durci (Nginx :80 -> FastAPI + Workers IA)
+      ansible.builtin.copy:
+        dest: /opt/vidp-cloud/docker-compose.yml
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: "0644"
+        content: |
+          services:
+          {% if use_local_floci | bool %}
+            floci:
+              image: floci/floci:latest
+              container_name: vidp-aws-local
+              restart: unless-stopped
+          {% endif %}
+
+            api-aggregator:
+              build: ./src/cloud/api-aggregator
+              image: vidp-edge-api-aggregator:latest
+              container_name: vidp-cloud-api
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=64m
+              env_file:
+                - .env
+              volumes:
+                - cloud_queue:/cloud_queue
+              restart: unless-stopped
+
+            cloud-ai-dispatcher:
+              build: ./src/edge/downscale-splitter
+              image: vidp-edge-downscale-splitter:latest
+              container_name: vidp-cloud-dispatcher
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=128m
+              command: ["python3", "-u", "/app/dispatcher.py"]
+              environment:
+                - CLOUD_QUEUE_DIR=/cloud_queue
+                - API_RESULT_URL=http://api-aggregator:8000/internal/cloud_result
+              volumes:
+                - ./src/cloud/ai-worker/dispatcher.py:/app/dispatcher.py:ro
+                - cloud_queue:/cloud_queue
+                - cloud_ai_work:/data/processed
+              restart: unless-stopped
+
+            cloud-lang-subtitle:
+              build: ./src/edge/lang-subtitle
+              image: vidp-edge-lang-subtitle:latest
+              container_name: vidp-cloud-lang
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=64m
+              environment:
+                - HF_HUB_OFFLINE=1
+                - HF_HOME=/opt/hf_cache
+                - XDG_CACHE_HOME=/tmp/cache
+                - OMP_NUM_THREADS=1
+                - CT2_NUM_THREADS=1
+              volumes:
+                - ./src/edge/lang-subtitle/worker.py:/app/worker.py:ro
+                - cloud_ai_work:/data/processed
+              restart: unless-stopped
+
+            cloud-animal-detect:
+              build: ./src/edge/animal-detect
+              image: vidp-edge-animal-detect:latest
+              container_name: vidp-cloud-animal
+              user: "10001:10001"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,size=64m
+              environment:
+                - OMP_NUM_THREADS=1
+                - ORT_INTRA_OP_NUM_THREADS=1
+                - ORT_INTER_OP_NUM_THREADS=1
+              volumes:
+                - ./src/edge/animal-detect/worker.py:/app/worker.py:ro
+                - cloud_ai_work:/data/processed
+              restart: unless-stopped
+
+            web-viewer:
+              image: nginx:alpine
+              container_name: vidp-web-viewer
+              user: "101:101"
+              read_only: true
+              cap_drop: ["ALL"]
+              security_opt: ["no-new-privileges:true"]
+              tmpfs:
+                - /tmp:rw,noexec,nosuid,mode=1777,size=16m
+                - /var/run:rw,noexec,nosuid,mode=1777,size=4m
+                - /var/cache/nginx:rw,noexec,nosuid,mode=1777,size=16m
+              volumes:
+                - ./src/cloud/web-viewer/index.html:/usr/share/nginx/html/index.html:ro
+                - ./src/cloud/web-viewer/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+              ports:
+                - "80:8080"
+              depends_on:
+                - api-aggregator
+              restart: unless-stopped
+
+          volumes:
+            cloud_queue:
+              driver: local
+              driver_opts:
+                type: tmpfs
+                device: tmpfs
+                o: "size=256m,mode=0777,uid=10001,gid=10001"
+            cloud_ai_work:
+              driver: local
+              driver_opts:
+                type: tmpfs
+                device: tmpfs
+                o: "size=256m,mode=0777,uid=10001,gid=10001"
+
+    - name: Construire et demarrer la stack Cloud durcie
+      ansible.builtin.command:
+        cmd: docker compose up -d --build
+        chdir: /opt/vidp-cloud
