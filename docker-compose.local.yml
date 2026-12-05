@@ -43,6 +43,8 @@ services:
       - GF_SECURITY_ADMIN_PASSWORD=admin
     volumes:
       - ./monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
+      - ./monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
+      - ./monitoring/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
     restart: unless-stopped
@@ -75,13 +77,14 @@ services:
       - DDB_TABLE=vidp-metadata
       - EDGE_NODE_TOKEN=${VIDP_NODE_TOKEN}
       - ADMIN_TOKEN=${VIDP_ADMIN_TOKEN}
+      - INTERNAL_TOKEN=${VIDP_INTERNAL_TOKEN}
       - ENABLE_ADMIN=true
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:8082}
       - CLOUD_QUEUE_DIR=/cloud_queue
     volumes:
       - cloud_queue:/cloud_queue
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     depends_on:
       - floci
     restart: unless-stopped
@@ -99,6 +102,7 @@ services:
     environment:
       - CLOUD_QUEUE_DIR=/cloud_queue
       - API_RESULT_URL=http://api-aggregator:8000/internal/cloud_result
+      - INTERNAL_TOKEN=${VIDP_INTERNAL_TOKEN}
     volumes:
       - ./cloud/ai-worker/dispatcher.py:/app/dispatcher.py:ro
       - cloud_queue:/cloud_queue

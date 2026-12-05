@@ -1,4 +1,6 @@
+#!/usr/bin/env python3
 import json
+import os
 import subprocess
 import sys
 import time
@@ -8,16 +10,25 @@ from pathlib import Path
 
 DATASET_DIR = Path.home() / "vidp-edge/dataset"
 VM_HOST = "belva@192.168.122.32"
-API_URL = "http://localhost:8000/api/segments"
+API_URL = "http://localhost:8082/api/segments"
+ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
 EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
 MAX_PER_CAT = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 
-# 1. Vider l'historique Cloud pour un test propre
-req = urllib.request.Request(API_URL, method="DELETE")
-urllib.request.urlopen(req, timeout=5)
-print("[eval] Historique Cloud vide.")
+if not ADMIN_TOKEN:
+    raise RuntimeError("Definir VIDP_ADMIN_TOKEN (source .env)")
 
-# 2. Envoyer jusqu'a MAX_PER_CAT videos par categorie avec prefixe de categorie
+# 1. Vider Cloud + Edge proprement
+req = urllib.request.Request(API_URL, headers={"X-Admin-Token": ADMIN_TOKEN}, method="DELETE")
+urllib.request.urlopen(req, timeout=5)
+subprocess.run(
+    ["ssh", VM_HOST, "docker exec edge-buffer-sender sh -c 'rm -f /data/buffer/buffer.db* /data/buffer/clips/*' && cd /opt/vidp-edge && docker compose restart buffer-sender"],
+    check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+time.sleep(3)
+print("[eval] Cloud et buffer Edge reinitialises.")
+
+# 2. Envoyer jusqu'a MAX_PER_CAT videos par categorie
 sent_count = 0
 for cat_dir in sorted(DATASET_DIR.iterdir()):
     if not cat_dir.is_dir():
@@ -34,29 +45,29 @@ if sent_count == 0:
     print("[eval] Aucune video trouvee dans dataset/ !")
     sys.exit(1)
 
-# 3. Attendre que inbox, processed et le backlog SQLite soient a 0
+# 3. Attendre fin complete Edge + Cloud (y compris Voie 2 et OFFLOAD_AUDIO)
 print(f"[eval] {sent_count} video(s) envoyee(s). Attente de fin de traitement...")
 while True:
-    out = subprocess.check_output(
-        ["ssh", VM_HOST, "find /opt/vidp-edge/data/inbox /opt/vidp-edge/data/processed -maxdepth 1 -type f | wc -l"],
+    pending_files = int(subprocess.check_output(
+        ["ssh", VM_HOST, "docker exec edge-downscale-splitter sh -c 'find /data/inbox /data/processed -maxdepth 1 -type f | wc -l'"],
         text=True,
-    ).strip()
-    pending_files = int(out)
+    ).strip())
     metrics_txt = urllib.request.urlopen(EDGE_METRICS_URL, timeout=5).read().decode()
-    backlog = 0.0
+    backlog = 0
     for line in metrics_txt.splitlines():
         if line.startswith("vidp_edge_buffer_backlog "):
-            backlog = float(line.split()[1])
-    if pending_files == 0 and backlog == 0:
-        break
-    print(f"   ... en cours (fichiers={pending_files}, backlog={int(backlog)})")
-    time.sleep(5)
+            backlog = int(float(line.split()[1]))
 
-time.sleep(2)
+    items_now = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+    cloud_pending = sum(1 for it in items_now if it.get("analysis") in ("cloud-pending", "cloud-audio-pending") or it.get("status") == "PROCESSING")
+    if pending_files == 0 and backlog == 0 and cloud_pending == 0 and len(items_now) > 0:
+        break
+    print(f"   ... en cours (fichiers={pending_files}, backlog={backlog}, cloud_proc={cloud_pending})")
+    time.sleep(4)
+
 items = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
 
-# 4. Bilan par categorie
-stats = defaultdict(lambda: {"segs": 0, "with_animal": 0, "with_speech": 0, "video_sent": 0, "langs": set(), "animals": set(), "latencies": []})
+stats = defaultdict(lambda: {"segs": 0, "with_animal": 0, "with_speech": 0, "video_sent": 0, "offload": 0, "langs": set(), "animals": set(), "lats": []})
 for s in items:
     src = s.get("source_name") or s["segment_id"]
     cat = src.split("__")[0] if "__" in src else "unknown"
@@ -72,15 +83,18 @@ for s in items:
             st["langs"].add(s["language"])
     if s.get("video_sent"):
         st["video_sent"] += 1
-    st["latencies"].append(s.get("e2e_latency_ms", 0))
+    if s.get("payload_type") == "OFFLOAD_AUDIO":
+        st["offload"] += 1
+    st["lats"].append(s.get("e2e_latency_ms", 0))
 
-print("\n=== BILAN EVALUATION DATASET ===")
+print("\n=== BILAN EVALUATION DATASET V2 ===")
 for cat, st in sorted(stats.items()):
-    lats = sorted(st["latencies"])
+    lats = sorted(st["lats"])
     p50 = lats[len(lats) // 2] if lats else 0
-    p99 = lats[min(len(lats) - 1, int(len(lats) * 0.99))] if lats else 0
+    p95 = lats[min(len(lats) - 1, int(len(lats) * 0.95))] if lats else 0
+    mx = max(lats) if lats else 0
     print(
         f"- {cat:15s} | segs={st['segs']:2d} | animaux={st['with_animal']:2d} {sorted(st['animals'])} "
-        f"| parole={st['with_speech']:2d} {sorted(st['langs'])} "
-        f"| videos_envoyees={st['video_sent']:2d}/{st['segs']:2d} | p50={p50}ms p99={p99}ms"
+        f"| parole={st['with_speech']:2d} {sorted(st['langs'])} | offload={st['offload']:2d} "
+        f"| clips={st['video_sent']:2d}/{st['segs']:2d} | p50={p50}ms p95={p95}ms max={mx}ms"
     )

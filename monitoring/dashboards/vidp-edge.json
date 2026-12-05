@@ -1,0 +1,329 @@
+{
+  "uid": "vidp-edge-main",
+  "title": "VidP-Edge Monitoring V2",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "5s",
+  "time": {
+    "from": "now-15m",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Buffer Edge (Voie 1/2) & Etat WAN",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "vidp_edge_meta_backlog",
+          "legendFormat": "Backlog Voie 1 (Meta/Thumb)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "vidp_edge_media_backlog",
+          "legendFormat": "Backlog Voie 2 (MP4)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "vidp_edge_wan_up",
+          "legendFormat": "WAN UP (1=OK, 0=Coupe)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Latence E2E Cloud (p50 / p95)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, mode) (rate(vidp_e2e_latency_seconds_bucket[5m])))",
+          "legendFormat": "p95 ({{mode}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "histogram_quantile(0.50, sum by (le, mode) (rate(vidp_e2e_latency_seconds_bucket[5m])))",
+          "legendFormat": "p50 ({{mode}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Debit WAN sortant Edge (Mbit/s)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bps",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (device) (rate(node_network_transmit_bytes_total{job=\"edge-node\",device!~\"lo|docker.*|br-.*|veth.*\"}[30s])) * 8",
+          "legendFormat": "Debit ({{device}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Paquets WAN sortants (Pkt/s)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "pps",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (device) (rate(node_network_transmit_packets_total{job=\"edge-node\",device!~\"lo|docker.*|br-.*|veth.*\"}[30s]))",
+          "legendFormat": "Pkt/s ({{device}})",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Sondes noyau eBPF (kfree_skb & TCP clamps)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(rate(ebpf_exporter_kfree_skb_total[30s]))",
+          "legendFormat": "kfree_skb / s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "sum(rate(ebpf_exporter_tcp_window_clamps_total[30s]))",
+          "legendFormat": "tcp_window_clamps / s",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "CPU Conteneurs Edge (% d'un coeur)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 16,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (name) (rate(container_cpu_usage_seconds_total{job=\"edge-cadvisor\",name=~\"edge-.*\"}[30s])) * 100",
+          "legendFormat": "{{name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Memoire active WSS Edge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "bytes",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (name) (container_memory_working_set_bytes{job=\"edge-cadvisor\",name=~\"edge-.*\"})",
+          "legendFormat": "{{name}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Puissance Physique CPU Intel RAPL (Watts)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 24,
+        "w": 12,
+        "h": 8
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": {
+            "lineInterpolation": "linear"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (domain) (rate(vidp_rapl_energy_joules_total{domain=~\".*package-0.*\"}[15s]))",
+          "legendFormat": "{{domain}}",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
+    }
+  ]
+}

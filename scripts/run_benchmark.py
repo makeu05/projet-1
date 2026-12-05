@@ -19,7 +19,10 @@ PROM_URL = "http://localhost:9090/api/v1/query"
 RAPL_URL = "http://localhost:9106/metrics"
 EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
 CLOUD_IP = "192.168.122.1"
-CLOUD_PORT = 8000
+CLOUD_PORT = 8082
+
+if not ADMIN_TOKEN:
+    raise RuntimeError("Definir VIDP_ADMIN_TOKEN (source .env)")
 
 
 def prom_query(expr: str) -> float:
@@ -66,18 +69,18 @@ def get_nft_wan() -> tuple[int, int]:
     return 0, 0
 
 
-def get_sqlite_counts() -> tuple[int, int]:
+def get_sqlite_counts() -> tuple[int, int, int]:
     cmd = (
-        "python3 -c \"import sqlite3, os; "
-        "db='/opt/vidp-edge/data/buffer/buffer.db'; "
-        "print('0 0') if not os.path.exists(db) else None; "
+        "docker exec edge-buffer-sender python3 -c \""
+        "import sqlite3, os; db='/data/buffer/buffer.db'; "
         "c=sqlite3.connect(db) if os.path.exists(db) else None; "
-        "print(c.execute('SELECT COUNT(*) FROM queue').fetchone()[0], "
-        "c.execute(\\\"SELECT COUNT(*) FROM queue WHERE status='SHED'\\\").fetchone()[0]) if c else None\""
+        "r=c.execute(\\\"SELECT COUNT(*), COALESCE(SUM(CASE WHEN media_status='SHED' THEN 1 ELSE 0 END),0), "
+        "COALESCE(SUM(CASE WHEN meta_status IN ('REJECTED','FAILED','CONFLICT') OR media_status IN ('REJECTED','FAILED','CONFLICT') THEN 1 ELSE 0 END),0) FROM queue\\\").fetchone() if c else (0,0,0); "
+        "print(r[0], r[1], r[2])\""
     )
     out = subprocess.check_output(["ssh", VM_HOST, cmd], text=True).strip().splitlines()[-1]
-    a, b = out.split()
-    return int(a), int(b)
+    a, b, f = out.split()
+    return int(a), int(b), int(f)
 
 
 def log_chrony(log_path: Path):
@@ -93,7 +96,7 @@ def set_edge_mode(mode: str):
         check=True,
     )
     subprocess.run(
-        ["ssh", VM_HOST, "cd /opt/vidp-edge && docker compose up -d downscale-splitter buffer-sender"],
+        ["ssh", VM_HOST, "cd /opt/vidp-edge && docker compose up -d --pull never --no-build --force-recreate downscale-splitter buffer-sender"],
         check=True,
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -102,20 +105,14 @@ def set_edge_mode(mode: str):
 
 
 def reset_state():
-    subprocess.run(
-        ["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"],
-        stderr=subprocess.DEVNULL,
-    )
-    subprocess.run(
-        ["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_cut_2min.sh --restore {CLOUD_IP} {CLOUD_PORT}"],
-        stderr=subprocess.DEVNULL,
-    )
+    subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"], stderr=subprocess.DEVNULL)
+    subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_cut_2min.sh --restore {CLOUD_IP} {CLOUD_PORT}"], stderr=subprocess.DEVNULL)
     subprocess.run(
         [
             "ssh",
             VM_HOST,
-            "rm -rf /opt/vidp-edge/data/inbox/* /opt/vidp-edge/data/processed/* "
-            "/opt/vidp-edge/data/done/* /opt/vidp-edge/data/policy/* /opt/vidp-edge/data/buffer/buffer.db*",
+            "docker exec edge-downscale-splitter sh -c 'rm -rf /data/inbox/* /data/processed/* /data/done/*.mp4 /data/done/failed/* /data/policy/*' && "
+            "docker exec edge-buffer-sender sh -c 'rm -f /data/buffer/buffer.db* /data/buffer/clips/*'",
         ],
         check=True,
     )
@@ -190,7 +187,7 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
 
     while True:
         pending_files = int(subprocess.check_output(
-            ["ssh", VM_HOST, "find /opt/vidp-edge/data/inbox /opt/vidp-edge/data/processed -maxdepth 1 -type f | wc -l"],
+            ["ssh", VM_HOST, "docker exec edge-downscale-splitter sh -c 'find /data/inbox /data/processed -maxdepth 1 -type f | wc -l'"],
             text=True,
         ).strip())
         backlog, _, _ = get_edge_counters()
@@ -200,10 +197,13 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         cloud_cpu_samples.append(prom_query('sum(rate(container_cpu_usage_seconds_total{job="cloud-cadvisor",name=~"vidp-cloud-.*"}[15s]))'))
 
         items_now = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
-        cloud_pending = sum(1 for it in items_now if it.get("analysis") == "cloud-pending")
+        cloud_pending = sum(
+            1 for it in items_now
+            if it.get("analysis") in ("cloud-pending", "cloud-audio-pending") or it.get("status") == "PROCESSING"
+        )
 
         cut_running = cut_proc is not None and cut_proc.poll() is None
-        if cut_sec > 0 and not cut_running and not drained_after_cut and pending_files == 0 and backlog == 0 and cloud_pending == 0:
+        if cut_sec > 0 and not cut_running and not drained_after_cut and pending_files == 0 and backlog == 0 and cloud_pending == 0 and len(items_now) > 0:
             recovery_s = max(0.0, time.monotonic() - cut_end_t)
             drained_after_cut = True
 
@@ -216,7 +216,7 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
     e1 = get_rapl_pkg_j()
     _, b_sent1, b_saved1 = get_edge_counters()
     nft_b1, nft_p1 = get_nft_wan()
-    emitted, shed = get_sqlite_counts()
+    emitted, shed, failed_edge = get_sqlite_counts()
 
     if wan_limit > 0:
         subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"], check=True)
@@ -224,10 +224,15 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
     items = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
     visible = len(items)
     clips_sent = sum(1 for it in items if it.get("video_sent"))
-    clips_filtered = visible - clips_sent
+    telemetry_only_cnt = sum(1 for it in items if it.get("payload_type") == "TELEMETRY_ONLY")
+    offload_audio_cnt = sum(1 for it in items if it.get("payload_type") == "OFFLOAD_AUDIO")
     lost = max(0, emitted - visible - shed)
 
-    lats = sorted([float(i.get("e2e_latency_ms", 0)) for i in items])
+    e2e_lats = sorted([float(i.get("e2e_latency_ms", 0)) for i in items])
+    fs_lats = sorted([
+        max(0.0, float(i.get("cloud_first_seen_ts_ms", i.get("cloud_visible_ts_ms", 0))) - float(i.get("event_ts_ms", 0)))
+        for i in items
+    ])
     res_set = sorted({str(i.get("resolution", "-")) for i in items})
 
     nft_mb = max(0.0, (nft_b1 - nft_b0) / (1024 * 1024))
@@ -249,12 +254,16 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         "emitted": emitted,
         "visible": visible,
         "clips_sent": clips_sent,
-        "clips_filtered": clips_filtered,
+        "telemetry_only": telemetry_only_cnt,
+        "offload_audio": offload_audio_cnt,
         "shed": shed,
+        "failed_edge": failed_edge,
         "lost": lost,
-        "p50_ms": percentile(lats, 0.50),
-        "p95_ms": percentile(lats, 0.95),
-        "max_ms": round(max(lats) if lats else 0.0, 1),
+        "first_seen_p50_ms": percentile(fs_lats, 0.50),
+        "first_seen_p95_ms": percentile(fs_lats, 0.95),
+        "p50_ms": percentile(e2e_lats, 0.50),
+        "p95_ms": percentile(e2e_lats, 0.95),
+        "max_ms": round(max(e2e_lats) if e2e_lats else 0.0, 1),
         "nft_wan_mb": round(nft_mb, 3),
         "nft_wan_pkts": nft_pkts,
         "app_sent_mb": round(app_sent_mb, 3),
@@ -310,14 +319,17 @@ try:
             )
             summaries.append(summ)
             for it in items:
+                fs_ms = max(0, int(it.get("cloud_first_seen_ts_ms", it.get("cloud_visible_ts_ms", 0))) - int(it.get("event_ts_ms", 0)))
                 raw_rows.append({
                     "run_id": rep,
                     "scenario": sname,
                     "segment_id": it.get("segment_id"),
                     "source_name": it.get("source_name", ""),
                     "mode": it.get("mode"),
+                    "payload_type": it.get("payload_type"),
                     "resolution": it.get("resolution"),
                     "analysis": it.get("analysis"),
+                    "first_seen_latency_ms": fs_ms,
                     "e2e_latency_ms": it.get("e2e_latency_ms"),
                     "language": it.get("language"),
                     "animals": ",".join(a.get("label", "") for a in it.get("animals_detected", [])),

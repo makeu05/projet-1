@@ -278,7 +278,7 @@
                 - /sys/fs/cgroup:/sys/fs/cgroup:ro
               command:
                 - '--config.dir=examples'
-                - '--config.names=tcp-syn-backlog,tcp-window-clamps,timers'
+                - '--config.names=tcp-syn-backlog,tcp-window-clamps,tcp-retransmit,kfree_skb,cfs-throttling,oomkill,timers'
               ports:
                 - "9435:9435"
               restart: unless-stopped
