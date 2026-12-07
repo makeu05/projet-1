@@ -1,7 +1,8 @@
 aws_region: "eu-west-3"
 s3_bucket: "vidp-videos"
 ddb_table: "vidp-metadata"
-allowed_origin: "*"
+allowed_origin: "https://{{ ansible_host | default('localhost') }}"
 use_local_floci: false
 cloud_edge_node_token: "{{ vault_cloud_edge_node_token }}"
 cloud_admin_token: "{{ vault_cloud_admin_token }}"
+cloud_internal_token: "{{ vault_cloud_internal_token }}"

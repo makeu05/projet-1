@@ -19,6 +19,8 @@ WAN_STATE_FILE = Path("/data/policy/wan_state.json")
 DECISION_LOG = Path("/data/policy/policy_decisions.jsonl")
 
 CLOUD_API_URL = os.getenv("CLOUD_API_URL", "http://192.168.122.1:8082/api/segments")
+CLOUD_CA_CERT = os.getenv("CLOUD_CA_CERT", "")
+TLS_VERIFY = CLOUD_CA_CERT if CLOUD_CA_CERT else True
 BASE_API_URL = CLOUD_API_URL.rsplit("/api/segments", 1)[0]
 BATCH_API_URL = f"{BASE_API_URL}/api/segments/batch"
 
@@ -413,6 +415,7 @@ def flush_telemetry_batch():
             headers={"X-Node-Token": EDGE_NODE_TOKEN},
             json={"items": items},
             timeout=(10, 30),
+            verify=TLS_VERIFY,
         )
         if 400 <= resp.status_code < 500 and resp.status_code != 429:
             if len(rows) == 1:
@@ -423,7 +426,7 @@ def flush_telemetry_batch():
             else:
                 # Repli unitaire pour n'isoler que l'item invalide du lot
                 for seg_id, pjson, rbytes, att, _ in rows:
-                    r1 = requests.post(BATCH_API_URL, headers={"X-Node-Token": EDGE_NODE_TOKEN}, json={"items": [json.loads(pjson)]}, timeout=(10, 15))
+                    r1 = requests.post(BATCH_API_URL, headers={"X-Node-Token": EDGE_NODE_TOKEN}, json={"items": [json.loads(pjson)]}, timeout=(10, 15), verify=TLS_VERIFY)
                     if r1.status_code == 409:
                         conn.execute("UPDATE queue SET meta_status='CONFLICT' WHERE segment_id=?", (seg_id,))
                         REJECTED_COUNTER.inc()
@@ -507,6 +510,7 @@ def flush_voie1_events():
                 data={"metadata": payload_json},
                 files=files if files else None,
                 timeout=(10, 90),
+                verify=TLS_VERIFY,
             )
             for f in opened:
                 f.close()
@@ -602,6 +606,7 @@ def flush_voie2_media():
                 data={"content_hash": chash},
                 files={"video": (vp.name, vf, "video/mp4")},
                 timeout=(10, 90),
+                verify=TLS_VERIFY,
             )
 
         if resp.status_code == 409:

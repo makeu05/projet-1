@@ -4,13 +4,13 @@ output "cloud_public_ip" {
 }
 
 output "cloud_dashboard_url" {
-  description = "URL publique du tableau de bord Web Viewer"
-  value       = "http://${aws_instance.cloud_vm.public_ip}/"
+  description = "URL publique HTTPS du tableau de bord Web Viewer"
+  value       = "https://${aws_instance.cloud_vm.public_ip}/"
 }
 
 output "cloud_ingest_url" {
-  description = "URL d'ingestion a renseigner dans deploy/group_vars/edge/vars.yml"
-  value       = "http://${aws_instance.cloud_vm.public_ip}/api/segments"
+  description = "URL d'ingestion HTTPS a renseigner dans deploy/group_vars/edge/vars.yml"
+  value       = "https://${aws_instance.cloud_vm.public_ip}/api/segments"
 }
 
 output "s3_bucket_name" {

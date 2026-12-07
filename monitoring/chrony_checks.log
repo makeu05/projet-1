@@ -60,3 +60,34 @@ Root dispersion : 0.009074167 seconds
 Update interval : 260.2 seconds
 Leap status     : Normal
 
+=== 2026-12-05 10:56:33 ===
+[HOST]
+Reference ID    : 266D6602 (38.109.102.2)
+Stratum         : 2
+Ref time (UTC)  : Sat Dec 05 09:52:37 2026
+System time     : 0.000199216 seconds slow of NTP time
+Last offset     : -0.001583706 seconds
+RMS offset      : 0.002232466 seconds
+Frequency       : 11.789 ppm fast
+Residual freq   : -0.014 ppm
+Skew            : 1.648 ppm
+Root delay      : 0.263119966 seconds
+Root dispersion : 0.004520701 seconds
+Update interval : 513.6 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : B97DBE39 (prod-ntp-4.ntp4.ps5.canonical.com)
+Stratum         : 3
+Ref time (UTC)  : Sat Dec 05 09:56:00 2026
+System time     : 0.001487348 seconds slow of NTP time
+Last offset     : -0.001446333 seconds
+RMS offset      : 0.004355070 seconds
+Frequency       : 12.315 ppm fast
+Residual freq   : -0.044 ppm
+Skew            : 1.894 ppm
+Root delay      : 0.150208279 seconds
+Root dispersion : 0.006572189 seconds
+Update interval : 1037.1 seconds
+Leap status     : Normal
+

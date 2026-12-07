@@ -137,13 +137,19 @@ def percentile(sorted_vals: list[float], p: float) -> float:
     return round(sorted_vals[lo] + (sorted_vals[hi] - sorted_vals[lo]) * (k - lo), 1)
 
 
-def measure_idle_watts(seconds: int = 10) -> float:
-    print(f"[bench] Mesure puissance idle RAPL hote sur {seconds}s...")
-    e0 = get_rapl_pkg_j()
-    t0 = time.monotonic()
-    time.sleep(seconds)
-    e1 = get_rapl_pkg_j()
-    return max(0.0, (e1 - e0) / (time.monotonic() - t0))
+def measure_idle_watts(samples: int = 10, window_s: float = 2.0) -> float:
+    print(f"[bench] Mesure puissance idle RAPL hote ({samples}x{window_s}s, p20)...")
+    watts = []
+    for _ in range(samples):
+        e0 = get_rapl_pkg_j()
+        t0 = time.monotonic()
+        time.sleep(window_s)
+        e1 = get_rapl_pkg_j()
+        watts.append(max(0.0, (e1 - e0) / max(0.1, time.monotonic() - t0)))
+    watts.sort()
+    p20 = watts[max(0, int(len(watts) * 0.2))]
+    print(f"[bench] Echantillons idle (W): {[round(w, 2) for w in watts]} -> idle_p20={p20:.2f} W")
+    return p20
 
 
 def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]], idle_w: float, wan_limit: int = 0, delay_ms: int = 0, loss_pct: int = 0, cut_sec: int = 0, stagger_sec: int = 10):
@@ -273,6 +279,7 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         "peak_wss_mib": round(peak_wss, 1),
         "edge_cpu_cores": round(avg_edge_cpu, 3),
         "cloud_cpu_cores": round(avg_cloud_cpu, 3),
+        "idle_watts": round(idle_w, 2),
         "host_rapl_raw_j": round(raw_j, 1),
         "host_rapl_watts": round(avg_watts, 2),
         "host_rapl_net_j": round(net_j, 1),
@@ -290,7 +297,7 @@ args = parser.parse_args()
 suite = pick_suite()
 print("[bench] Suite retenue :", [(c, p.name) for c, p in suite])
 log_chrony(OUT_DIR / "chrony_checks.log")
-idle_w = measure_idle_watts(10)
+idle_w = measure_idle_watts(10, 2.0)
 print(f"[bench] Puissance idle RAPL hote : {idle_w:.2f} W")
 
 base_scenarios = [

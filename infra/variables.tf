@@ -11,21 +11,44 @@ variable "project_name" {
 }
 
 variable "instance_type" {
-  description = "Gabarit EC2 pour l'agregateur FastAPI et les workers IA Cloud"
+  description = "Gabarit EC2 pour l'agregateur FastAPI et les workers IA Cloud (4 Go RAM)"
   type        = string
-  default     = "t3.small"
+  default     = "t3.medium"
+}
+
+variable "swap_size_mb" {
+  description = "Taille du fichier swap en Mo sur l'instance EC2 (0 pour desactiver)"
+  type        = number
+  default     = 2048
 }
 
 variable "allowed_ssh_cidr" {
-  description = "Plage IP autorisee en SSH (restreindre a l'IP operateur en production)"
+  description = "Plage IP CIDR autorisee en SSH (127.0.0.1/32 ferme SSH par defaut)"
   type        = string
-  default     = "0.0.0.0/0"
+  default     = "127.0.0.1/32"
+
+  validation {
+    condition     = can(cidrhost(var.allowed_ssh_cidr, 0)) && var.allowed_ssh_cidr != "0.0.0.0/0"
+    error_message = "allowed_ssh_cidr doit etre un CIDR IPv4 valide et ne peut pas etre ouvert a 0.0.0.0/0."
+  }
 }
 
 variable "key_name" {
-  description = "Nom de la paire de cles SSH EC2 existante (optionnel si acces SSM)"
+  description = "Nom d'une paire de cles SSH EC2 existante (ignore si ssh_public_key est fourni)"
   type        = string
   default     = ""
+}
+
+variable "ssh_public_key" {
+  description = "Cle publique SSH optionnelle pour creer automatiquement une ressource aws_key_pair"
+  type        = string
+  default     = ""
+}
+
+variable "use_iam_role" {
+  description = "Attacher un profil d'instance IAM moindre privilege a EC2 (recommande)"
+  type        = bool
+  default     = true
 }
 
 variable "ssh_user" {
