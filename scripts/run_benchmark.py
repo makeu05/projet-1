@@ -101,7 +101,15 @@ def set_edge_mode(mode: str):
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
     )
-    time.sleep(3)
+    deadline = time.monotonic() + 25.0
+    while time.monotonic() < deadline:
+        try:
+            with urllib.request.urlopen(EDGE_METRICS_URL, timeout=2) as r:
+                if r.status == 200:
+                    return
+        except Exception:
+            time.sleep(0.5)
+    raise RuntimeError("edge-buffer-sender :9105 non pret apres 25s")
 
 
 def reset_state():
@@ -346,15 +354,15 @@ finally:
     subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"], stderr=subprocess.DEVNULL)
     subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_cut_2min.sh --restore {CLOUD_IP} {CLOUD_PORT}"], stderr=subprocess.DEVNULL)
     set_edge_mode("adaptive-hybrid")
-
-with open(OUT_DIR / "benchmark_summary_v2.csv", "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=list(summaries[0].keys()))
-    w.writeheader()
-    w.writerows(summaries)
-
-with open(OUT_DIR / "benchmark_raw_segments_v2.csv", "w", newline="") as f:
-    w = csv.DictWriter(f, fieldnames=list(raw_rows[0].keys()))
-    w.writeheader()
-    w.writerows(raw_rows)
+    if summaries:
+        with open(OUT_DIR / "benchmark_summary_v2.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(summaries[0].keys()))
+            w.writeheader()
+            w.writerows(summaries)
+    if raw_rows:
+        with open(OUT_DIR / "benchmark_raw_segments_v2.csv", "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(raw_rows[0].keys()))
+            w.writeheader()
+            w.writerows(raw_rows)
 
 print("\n=== BENCHMARK TERMINE : monitoring/benchmark_summary_v2.csv ===")
