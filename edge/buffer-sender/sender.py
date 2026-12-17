@@ -18,7 +18,9 @@ MOTION_FILE = Path("/data/policy/motion_thres")
 WAN_STATE_FILE = Path("/data/policy/wan_state.json")
 DECISION_LOG = Path("/data/policy/policy_decisions.jsonl")
 
-CLOUD_API_URL = os.getenv("CLOUD_API_URL", "http://192.168.122.1:8000/api/segments")
+CLOUD_API_URL = os.getenv("CLOUD_API_URL", "http://192.168.122.1:8082/api/segments")
+CLOUD_CA_CERT = os.getenv("CLOUD_CA_CERT", "")
+TLS_VERIFY = CLOUD_CA_CERT if CLOUD_CA_CERT else True
 BASE_API_URL = CLOUD_API_URL.rsplit("/api/segments", 1)[0]
 BATCH_API_URL = f"{BASE_API_URL}/api/segments/batch"
 
@@ -32,6 +34,8 @@ SELECTIVE_TRANSFER = os.getenv("SELECTIVE_TRANSFER", "true").lower() == "true"
 BATCH_MAX_SIZE = int(os.getenv("BATCH_MAX_SIZE", "5"))
 BATCH_MAX_WAIT_S = float(os.getenv("BATCH_MAX_WAIT_S", "4.0"))
 MAX_BUFFER_MB = float(os.getenv("MAX_BUFFER_MB", "500.0"))
+MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "20"))
+CONF_THRES = float(os.getenv("CONF_THRES", "0.50"))
 
 LOW_MBPS, HIGH_MBPS = 6.0, 9.0
 
@@ -48,7 +52,7 @@ MEDIA_SENT_COUNTER = Counter("vidp_edge_media_sent_total", "Clips MP4 Voie 2 env
 BATCH_COUNTER = Counter("vidp_edge_batches_sent_total", "Micro-batches TELEMETRY_ONLY envoyes")
 OFFLOAD_COUNTER = Counter("vidp_edge_offload_audio_total", "Segments avec audio deporte vers Cloud")
 SHED_COUNTER = Counter("vidp_edge_shed_total", "Clips abandonnes par protection disque")
-REJECTED_COUNTER = Counter("vidp_edge_rejected_total", "Segments rejetes (4xx/409)")
+REJECTED_COUNTER = Counter("vidp_edge_rejected_total", "Segments rejetes (4xx/409/MAX_ATTEMPTS)")
 ERR_COUNTER = Counter("vidp_edge_send_errors_total", "Echecs reseau WAN")
 BYTES_COUNTER = Counter("vidp_edge_bytes_sent_total", "Octets applicatifs envoyes")
 BYTES_SAVED_COUNTER = Counter("vidp_edge_wan_bytes_saved_total", "Octets applicatifs evites")
@@ -56,6 +60,7 @@ SWITCHES_COUNTER = Counter("vidp_edge_policy_switches_total", "Changements de re
 
 conn = sqlite3.connect(DB_PATH, check_same_thread=False)
 conn.execute("PRAGMA journal_mode=WAL;")
+conn.execute("PRAGMA synchronous=FULL;")
 conn.execute(
     """CREATE TABLE IF NOT EXISTS queue (
         segment_id TEXT PRIMARY KEY,
@@ -94,6 +99,7 @@ last_upload_mbps = 50.0
 wan_is_up = 1
 low_streak = 0
 last_switch = 0.0
+_cpu_prev = None
 
 
 def backoff_delay(n: int) -> float:
@@ -107,8 +113,18 @@ def atomic_write_text(dest: Path, text: str):
 
 
 def read_cpu_pct() -> float:
+    global _cpu_prev
     try:
-        return os.getloadavg()[0] * 50.0  # approx % sur 2 vCPU sans sleep bloquant
+        parts = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
+        vals = [int(x) for x in parts[:8]]
+        curr = (sum(vals), vals[3] + vals[4])
+        if _cpu_prev is None:
+            _cpu_prev = curr
+            return 0.0
+        dt = max(1, curr[0] - _cpu_prev[0])
+        di = curr[1] - _cpu_prev[1]
+        _cpu_prev = curr
+        return round((1.0 - di / dt) * 100.0, 1)
     except Exception:
         return 0.0
 
@@ -176,32 +192,53 @@ def compute_content_hash(payload: dict) -> str:
 
 
 def enqueue_segment(seg_id: str, payload: dict, video_path: str, thumb_path: str, wav_path: str, raw_bytes: int):
+    # Verification SQLite AVANT copie disque pour eviter tout fichier orphelin en rejeu
+    exists = conn.execute("SELECT 1 FROM queue WHERE segment_id=?", (seg_id,)).fetchone()
+    if exists:
+        for p in (video_path, thumb_path, wav_path):
+            if p:
+                Path(p).unlink(missing_ok=True)
+        print(f"[sender] Segment deja en file locale (ignore sans fuite) : {seg_id}", flush=True)
+        return
+
     ptype = payload["payload_type"]
     p_video = persist_to_disk(video_path, f"{seg_id}.mp4") if video_path else ""
     p_thumb = persist_to_disk(thumb_path, f"{seg_id}.thumb.jpg") if thumb_path else ""
     p_wav = persist_to_disk(wav_path, f"{seg_id}.wav") if wav_path else ""
 
-    # CLOUD_RAW part directement avec le MP4 en Voie 1 ; FULL_EVENT/OFFLOAD_AUDIO en Voie 1 puis Voie 2
     media_st = "PENDING" if (p_video and ptype != "CLOUD_RAW") else "NONE"
     payload["content_hash"] = compute_content_hash(payload)
 
-    conn.execute(
+    cur = conn.execute(
         "INSERT OR IGNORE INTO queue(segment_id, payload_json, payload_type, video_path, thumb_path, wav_path, raw_bytes, meta_status, media_status, attempts, next_retry_ts, event_ts_ms, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?, ?, 'PENDING', ?, 0, 0, ?, ?)",
         (seg_id, json.dumps(payload), ptype, p_video, p_thumb, p_wav, raw_bytes, media_st, int(payload["event_ts_ms"]), int(time.time())),
     )
     conn.commit()
+    if cur.rowcount == 0:
+        for p in (p_video, p_thumb, p_wav):
+            if p:
+                Path(p).unlink(missing_ok=True)
+
+
+def buffer_disk_bytes() -> int:
+    total = sum(f.stat().st_size for f in CLIPS_DIR.rglob("*") if f.is_file())
+    for dbf in (DB_PATH, DB_PATH.with_name("buffer.db-wal"), DB_PATH.with_name("buffer.db-shm")):
+        if dbf.exists():
+            total += dbf.stat().st_size
+    return total
 
 
 def enforce_disk_budget():
-    total_b = sum(f.stat().st_size for f in CLIPS_DIR.glob("*.mp4") if f.is_file())
-    if total_b <= MAX_BUFFER_MB * 1024 * 1024:
+    limit_b = MAX_BUFFER_MB * 1024 * 1024
+    total_b = buffer_disk_bytes()
+    if total_b <= limit_b:
         return
     rows = conn.execute(
         "SELECT segment_id, video_path FROM queue WHERE media_status='PENDING' ORDER BY created_at ASC"
     ).fetchall()
     for seg_id, vpath in rows:
-        if total_b <= MAX_BUFFER_MB * 1024 * 1024:
+        if total_b <= limit_b:
             break
         if vpath and Path(vpath).exists():
             sz = Path(vpath).stat().st_size
@@ -227,7 +264,7 @@ def ingest_ready_files():
             "event_ts_ms": m["event_ts_ms"],
             "edge_done_ts_ms": int(time.time() * 1000),
             "analysis": "cloud-pending" if MODE == "cloud-only" else "skipped",
-            "model_versions": {"whisper": "tiny-int8", "yolo": "yolov8n-onnx", "conf_thres": 0.50},
+            "model_versions": {"whisper": "tiny-int8", "yolo": "yolov8n-onnx", "conf_thres": CONF_THRES},
             "language": "",
             "has_speech": False,
             "subtitles_vtt": "",
@@ -287,12 +324,12 @@ def ingest_ready_files():
             "event_ts_ms": m["event_ts_ms"],
             "edge_done_ts_ms": int(time.time() * 1000),
             "analysis": analysis,
-            "model_versions": {"whisper": "tiny-int8", "yolo": "yolov8n-onnx", "conf_thres": 0.50},
+            "model_versions": {"whisper": "tiny-int8", "yolo": "yolov8n-onnx", "conf_thres": CONF_THRES},
             "language": lang_res.get("language", ""),
             "has_speech": has_speech,
             "subtitles_vtt": lang_res.get("subtitles_vtt", ""),
             "animals_detected": animals,
-            "has_relevant_event": is_relevant,
+            "has_relevant_event": is_relevant or offload_audio,
             "video_sent": keep_media,
             "expect_media": keep_media,
         }
@@ -328,6 +365,28 @@ def update_gauges():
     return m_cnt, v_cnt
 
 
+def mark_meta_retry_or_fail(seg_id: str, attempts: int):
+    if attempts + 1 >= MAX_ATTEMPTS:
+        conn.execute("UPDATE queue SET meta_status='FAILED', attempts=attempts+1 WHERE segment_id=?", (seg_id,))
+        REJECTED_COUNTER.inc()
+    else:
+        delay = backoff_delay(attempts + 1)
+        conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?", (time.time() + delay, seg_id))
+    conn.commit()
+
+
+def mark_media_retry_or_fail(seg_id: str, attempts: int, video_path: str):
+    if attempts + 1 >= MAX_ATTEMPTS:
+        conn.execute("UPDATE queue SET media_status='FAILED', attempts=attempts+1 WHERE segment_id=?", (seg_id,))
+        if video_path:
+            Path(video_path).unlink(missing_ok=True)
+        REJECTED_COUNTER.inc()
+    else:
+        delay = backoff_delay(attempts + 1)
+        conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?", (time.time() + delay, seg_id))
+    conn.commit()
+
+
 def flush_telemetry_batch():
     global wan_is_up
     rows = conn.execute(
@@ -356,12 +415,28 @@ def flush_telemetry_batch():
             headers={"X-Node-Token": EDGE_NODE_TOKEN},
             json={"items": items},
             timeout=(10, 30),
+            verify=TLS_VERIFY,
         )
         if 400 <= resp.status_code < 500 and resp.status_code != 429:
-            for seg_id, *_ in rows:
-                conn.execute("UPDATE queue SET meta_status='REJECTED' WHERE segment_id=?", (seg_id,))
-            conn.commit()
-            REJECTED_COUNTER.inc(len(rows))
+            if len(rows) == 1:
+                st = "CONFLICT" if resp.status_code == 409 else "REJECTED"
+                conn.execute("UPDATE queue SET meta_status=? WHERE segment_id=?", (st, rows[0][0]))
+                conn.commit()
+                REJECTED_COUNTER.inc()
+            else:
+                # Repli unitaire pour n'isoler que l'item invalide du lot
+                for seg_id, pjson, rbytes, att, _ in rows:
+                    r1 = requests.post(BATCH_API_URL, headers={"X-Node-Token": EDGE_NODE_TOKEN}, json={"items": [json.loads(pjson)]}, timeout=(10, 15), verify=TLS_VERIFY)
+                    if r1.status_code == 409:
+                        conn.execute("UPDATE queue SET meta_status='CONFLICT' WHERE segment_id=?", (seg_id,))
+                        REJECTED_COUNTER.inc()
+                    elif 400 <= r1.status_code < 500:
+                        conn.execute("UPDATE queue SET meta_status='REJECTED' WHERE segment_id=?", (seg_id,))
+                        REJECTED_COUNTER.inc()
+                    elif r1.ok:
+                        conn.execute("UPDATE queue SET meta_status='SENT' WHERE segment_id=?", (seg_id,))
+                        SENT_COUNTER.inc()
+                conn.commit()
             return True
 
         resp.raise_for_status()
@@ -386,9 +461,7 @@ def flush_telemetry_batch():
         return False
     except Exception as e:
         for seg_id, _, _, att, _ in rows:
-            delay = backoff_delay(att + 1)
-            conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?", (time.time() + delay, seg_id))
-        conn.commit()
+            mark_meta_retry_or_fail(seg_id, att)
         ERR_COUNTER.inc()
         print(f"[sender] Erreur batch: {e}", flush=True)
         return False
@@ -437,6 +510,7 @@ def flush_voie1_events():
                 data={"metadata": payload_json},
                 files=files if files else None,
                 timeout=(10, 90),
+                verify=TLS_VERIFY,
             )
             for f in opened:
                 f.close()
@@ -458,7 +532,7 @@ def flush_voie1_events():
 
             resp.raise_for_status()
             dt = max(0.01, time.monotonic() - t0)
-            if sent_bytes > 20000:
+            if ptype == "CLOUD_RAW" and sent_bytes > 100000:
                 last_upload_mbps = (sent_bytes * 8) / (dt * 1_000_000)
 
             wan_is_up = 1
@@ -486,11 +560,9 @@ def flush_voie1_events():
             print(f"[sender] WAN indisponible Voie 1 ({seg_id}): {e}", flush=True)
             break
         except Exception as e:
-            delay = backoff_delay(attempts + 1)
-            conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?", (time.time() + delay, seg_id))
-            conn.commit()
+            mark_meta_retry_or_fail(seg_id, attempts)
             ERR_COUNTER.inc()
-            print(f"[sender] Erreur Voie 1 {seg_id}, retry {delay:.1f}s: {e}", flush=True)
+            print(f"[sender] Erreur Voie 1 {seg_id}: {e}", flush=True)
             continue
         finally:
             for f in opened:
@@ -502,7 +574,6 @@ def flush_voie1_events():
 
 def flush_voie2_media():
     global last_upload_mbps, wan_is_up
-    # Voie 2 uniquement quand toute la Voie 1 (JSON+thumb) est vide !
     pending_meta = conn.execute("SELECT COUNT(*) FROM queue WHERE meta_status='PENDING'").fetchone()[0]
     if pending_meta > 0:
         return
@@ -535,6 +606,7 @@ def flush_voie2_media():
                 data={"content_hash": chash},
                 files={"video": (vp.name, vf, "video/mp4")},
                 timeout=(10, 90),
+                verify=TLS_VERIFY,
             )
 
         if resp.status_code == 409:
@@ -551,7 +623,8 @@ def flush_voie2_media():
 
         resp.raise_for_status()
         dt = max(0.01, time.monotonic() - t0)
-        last_upload_mbps = (sz * 8) / (dt * 1_000_000)
+        if sz > 50000:
+            last_upload_mbps = (sz * 8) / (dt * 1_000_000)
 
         wan_is_up = 1
         WAN_UP_GAUGE.set(1)
@@ -572,11 +645,9 @@ def flush_voie2_media():
         ERR_COUNTER.inc()
         print(f"[sender] WAN indisponible Voie 2 ({seg_id}): {e}", flush=True)
     except Exception as e:
-        delay = backoff_delay(attempts + 1)
-        conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?", (time.time() + delay, seg_id))
-        conn.commit()
+        mark_media_retry_or_fail(seg_id, attempts, video_path)
         ERR_COUNTER.inc()
-        print(f"[sender] Erreur Voie 2 {seg_id}, retry {delay:.1f}s: {e}", flush=True)
+        print(f"[sender] Erreur Voie 2 {seg_id}: {e}", flush=True)
 
 
 WAN_UP_GAUGE.set(1)

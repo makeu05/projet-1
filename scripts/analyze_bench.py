@@ -13,12 +13,12 @@ def pct(vals, p):
     return s[lo] + (s[hi] - s[lo]) * (k - lo)
 
 
-def load(path):
+def load(path, col):
     data = defaultdict(lambda: defaultdict(list))
     with open(path, newline="") as f:
         for r in csv.DictReader(f):
             run = r.get("run_id") or "single"
-            data[r["scenario"]][run].append(float(r["e2e_latency_ms"]))
+            data[r["scenario"]][run].append(float(r[col]))
     return data
 
 
@@ -52,10 +52,12 @@ def flat(runs):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("csv")
+    ap.add_argument("--col", default="e2e_latency_ms", help="Colonne de latence a analyser")
     ap.add_argument("--compare", nargs=2, metavar=("A", "B"))
     a = ap.parse_args()
-    d = load(a.csv)
+    d = load(a.csv, a.col)
     p50 = lambda v: pct(v, 0.5)
+    print(f"Metrique : {a.col}")
     print(f"{'scenario':24}{'n':>4}{'p50 ms':>9}{'IC95 p50':>22}{'p95':>9}{'max':>9}")
     for sc in sorted(d):
         v = flat(d[sc])

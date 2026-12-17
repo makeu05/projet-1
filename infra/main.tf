@@ -91,9 +91,17 @@ resource "aws_dynamodb_table" "metadata" {
   }
 }
 
-# --- IAM Moindre Privilege pour EC2 (zero cle statique AWS) ---
+# --- Paire de cles SSH optionnelle geree par Terraform ---
+resource "aws_key_pair" "deployer" {
+  count      = var.ssh_public_key != "" ? 1 : 0
+  key_name   = "${var.project_name}-deployer-key"
+  public_key = var.ssh_public_key
+}
+
+# --- IAM Moindre Privilege optionnel pour EC2 (zero cle statique AWS) ---
 resource "aws_iam_role" "cloud_ec2_role" {
-  name = "${var.project_name}-cloud-ec2-role"
+  count = var.use_iam_role ? 1 : 0
+  name  = "${var.project_name}-cloud-ec2-role"
 
   assume_role_policy = jsonencode({
     Version = "2012-10-17"
@@ -110,8 +118,9 @@ resource "aws_iam_role" "cloud_ec2_role" {
 }
 
 resource "aws_iam_role_policy" "cloud_ec2_policy" {
-  name = "${var.project_name}-cloud-least-privilege"
-  role = aws_iam_role.cloud_ec2_role.id
+  count = var.use_iam_role ? 1 : 0
+  name  = "${var.project_name}-cloud-least-privilege"
+  role  = aws_iam_role.cloud_ec2_role[0].id
 
   policy = jsonencode({
     Version = "2012-10-17"
@@ -151,8 +160,9 @@ resource "aws_iam_role_policy" "cloud_ec2_policy" {
 }
 
 resource "aws_iam_instance_profile" "cloud_ec2_profile" {
-  name = "${var.project_name}-cloud-profile"
-  role = aws_iam_role.cloud_ec2_role.name
+  count = var.use_iam_role ? 1 : 0
+  name  = "${var.project_name}-cloud-profile"
+  role  = aws_iam_role.cloud_ec2_role[0].name
 }
 
 # --- Security Group Cloud (SSH restreint + HTTP/HTTPS frontal Nginx) ---
@@ -162,7 +172,7 @@ resource "aws_security_group" "cloud_sg" {
   vpc_id      = data.aws_vpc.default.id
 
   ingress {
-    description = "SSH operateur"
+    description = "SSH operateur restreint"
     from_port   = 22
     to_port     = 22
     protocol    = "tcp"
@@ -178,7 +188,7 @@ resource "aws_security_group" "cloud_sg" {
   }
 
   ingress {
-    description = "HTTPS Nginx"
+    description = "HTTPS Nginx (Viewer + API Ingestion)"
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
@@ -198,15 +208,29 @@ resource "aws_security_group" "cloud_sg" {
   }
 }
 
-# --- Instance EC2 Cloud (IMDSv2 obligatoire, disque gp3 chiffre) ---
+# --- Instance EC2 Cloud (t3.medium, IMDSv2 strict, disque gp3 chiffre, swap) ---
 resource "aws_instance" "cloud_vm" {
   ami                         = data.aws_ami.ubuntu_24_04.id
   instance_type               = var.instance_type
   subnet_id                   = data.aws_subnets.default.ids[0]
   vpc_security_group_ids      = [aws_security_group.cloud_sg.id]
-  iam_instance_profile        = aws_iam_instance_profile.cloud_ec2_profile.name
-  key_name                    = var.key_name != "" ? var.key_name : null
+  iam_instance_profile        = var.use_iam_role ? aws_iam_instance_profile.cloud_ec2_profile[0].name : null
+  key_name                    = var.ssh_public_key != "" ? aws_key_pair.deployer[0].key_name : (var.key_name != "" ? var.key_name : null)
   associate_public_ip_address = true
+
+  user_data = <<-EOF
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "${var.swap_size_mb}" -gt 0 ] && [ ! -f /swapfile ]; then
+      fallocate -l "${var.swap_size_mb}M" /swapfile || dd if=/dev/zero of=/swapfile bs=1M count="${var.swap_size_mb}"
+      chmod 600 /swapfile
+      mkswap /swapfile
+      swapon /swapfile
+      grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    fi
+  EOF
+
+  user_data_replace_on_change = false
 
   metadata_options {
     http_endpoint = "enabled"
@@ -237,5 +261,9 @@ resource "local_file" "ansible_cloud_inventory" {
     aws_region=${var.aws_region}
     s3_bucket=${aws_s3_bucket.videos.bucket}
     ddb_table=${aws_dynamodb_table.metadata.name}
+    use_local_floci=false
+    use_iam_role=${var.use_iam_role}
+    enable_tls=true
+    cloud_swap_mb=${var.swap_size_mb}
   EOT
 }

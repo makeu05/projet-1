@@ -9,6 +9,7 @@ from pathlib import Path
 INBOX = Path("/data/inbox")
 PROCESSED = Path("/data/processed")
 DONE = Path("/data/done")
+FAILED = DONE / "failed"
 POLICY_FILE = Path("/data/policy/target_height")
 WAN_STATE_FILE = Path("/data/policy/wan_state.json")
 DECISION_LOG = Path("/data/policy/policy_decisions.jsonl")
@@ -20,23 +21,28 @@ PIPELINE_MODE = os.getenv("PIPELINE_MODE", "adaptive-hybrid")
 PIPELINE_VERSION = os.getenv("PIPELINE_VERSION", "1")
 OFFLOAD_CPU_THRES = float(os.getenv("OFFLOAD_CPU_THRES", "80.0"))
 
-for d in (INBOX, PROCESSED, DONE, POLICY_FILE.parent):
+for d in (INBOX, PROCESSED, DONE, FAILED, POLICY_FILE.parent):
     d.mkdir(parents=True, exist_ok=True)
 
+_cpu_prev = None
 
-def read_cpu_pct(sample_s: float = 0.15) -> float:
-    def _snap():
+
+def read_cpu_pct() -> float:
+    global _cpu_prev
+    try:
         parts = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
         vals = [int(x) for x in parts[:8]]
-        idle = vals[3] + vals[4]
-        return sum(vals), idle
-
-    try:
-        t1, i1 = _snap()
-        time.sleep(sample_s)
-        t2, i2 = _snap()
-        dt = max(1, t2 - t1)
-        return round((1.0 - (i2 - i1) / dt) * 100.0, 1)
+        curr = (sum(vals), vals[3] + vals[4])
+        if _cpu_prev is None:
+            _cpu_prev = curr
+            time.sleep(0.15)
+            parts2 = Path("/proc/stat").read_text().splitlines()[0].split()[1:]
+            vals2 = [int(x) for x in parts2[:8]]
+            curr = (sum(vals2), vals2[3] + vals2[4])
+        dt = max(1, curr[0] - _cpu_prev[0])
+        di = curr[1] - _cpu_prev[1]
+        _cpu_prev = curr
+        return round((1.0 - di / dt) * 100.0, 1)
     except Exception:
         return 0.0
 
@@ -50,10 +56,9 @@ def read_wan_state() -> dict:
     return {"wan_up": 1, "wan_bw_mbps": 50.0, "backlog": 0}
 
 
-def decide_offload_audio(has_wav: bool) -> tuple[bool, dict]:
+def decide_offload_audio(has_wav: bool, cpu_pct: float) -> tuple[bool, dict]:
     if PIPELINE_MODE != "adaptive-hybrid" or not has_wav:
         return False, {"reason": "mode_or_no_wav"}
-    cpu_pct = read_cpu_pct()
     ws = read_wan_state()
     offload = (
         cpu_pct >= OFFLOAD_CPU_THRES
@@ -61,13 +66,26 @@ def decide_offload_audio(has_wav: bool) -> tuple[bool, dict]:
         and float(ws.get("wan_bw_mbps", 0.0)) > 8.0
         and int(ws.get("backlog", 0)) < 2
     )
-    info = {
+    return offload, {
         "ts": time.time(),
         "decision": "OFFLOAD_AUDIO" if offload else "LOCAL",
         "cpu_pct": cpu_pct,
         **ws,
     }
-    return offload, info
+
+
+def is_h264_mp4(p: Path) -> bool:
+    if p.suffix.lower() != ".mp4":
+        return False
+    try:
+        out = subprocess.check_output(
+            ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0", str(p)],
+            text=True,
+            timeout=5,
+        ).strip().lower()
+        return out == "h264"
+    except Exception:
+        return False
 
 
 def sha256_file(p: Path) -> str:
@@ -99,11 +117,7 @@ def make_thumbnail(frames_dir: Path, out_thumb: Path) -> bool:
     mid = frames[len(frames) // 2]
     tmp_thumb = out_thumb.with_name(out_thumb.name + ".tmp.jpg")
     subprocess.run(
-        [
-            "ffmpeg", "-y", "-i", str(mid),
-            "-vf", "scale='min(480,iw)':-2", "-q:v", "8",
-            str(tmp_thumb),
-        ],
+        ["ffmpeg", "-y", "-i", str(mid), "-vf", "scale='min(480,iw)':-2", "-q:v", "8", str(tmp_thumb)],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
     if tmp_thumb.exists() and tmp_thumb.stat().st_size > 0:
@@ -114,90 +128,101 @@ def make_thumbnail(frames_dir: Path, out_thumb: Path) -> bool:
 
 
 def process_video(video_path: Path):
+    # Verifier stabilite taille si copie non atomique
+    s1 = video_path.stat().st_size
+    time.sleep(0.3)
+    if not video_path.exists() or video_path.stat().st_size != s1 or s1 == 0:
+        return
+
     ingest_ts_ms = int(time.time() * 1000)
     src_hash = sha256_file(video_path)
     work_dir = Path(f"/tmp/work_{src_hash}_{ingest_ts_ms}")
     work_dir.mkdir(parents=True, exist_ok=True)
-    raw_total_bytes = video_path.stat().st_size
+    raw_total_bytes = s1
 
-    if PIPELINE_MODE == "cloud-only":
-        res_label = "raw"
-        if video_path.suffix.lower() == ".mp4":
-            codec_args = ["-c", "copy"]
+    try:
+        if PIPELINE_MODE == "cloud-only":
+            res_label = "raw"
+            codec_args = ["-c", "copy"] if is_h264_mp4(video_path) else ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "23", "-c:a", "aac"]
+            cmd = [
+                "ffmpeg", "-y", "-i", str(video_path),
+                *codec_args, "-f", "segment", "-segment_time", SEG_SECONDS, "-reset_timestamps", "1",
+                str(work_dir / "seg_%03d.mp4"),
+            ]
         else:
-            codec_args = ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "23", "-c:a", "aac"]
-        cmd = [
-            "ffmpeg", "-y", "-i", str(video_path),
-            *codec_args, "-f", "segment", "-segment_time", SEG_SECONDS, "-reset_timestamps", "1",
-            str(work_dir / "seg_%03d.mp4"),
-        ]
-    else:
-        height = get_target_height()
-        res_label = f"{height}p"
-        cmd = [
-            "ffmpeg", "-y", "-i", str(video_path),
-            "-vf", f"scale=-2:{height}",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "30", "-threads", "1",
-            "-c:a", "aac", "-b:a", "64k",
-            "-f", "segment", "-segment_time", SEG_SECONDS, "-reset_timestamps", "1",
-            str(work_dir / "seg_%03d.mp4"),
-        ]
+            height = get_target_height()
+            res_label = f"{height}p"
+            cmd = [
+                "ffmpeg", "-y", "-i", str(video_path),
+                "-vf", f"scale=-2:{height}",
+                "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "30", "-threads", "1",
+                "-c:a", "aac", "-b:a", "64k",
+                "-f", "segment", "-segment_time", SEG_SECONDS, "-reset_timestamps", "1",
+                str(work_dir / "seg_%03d.mp4"),
+            ]
 
-    print(f"[splitter] {video_path.name} hash={src_hash} mode={PIPELINE_MODE} res={res_label}", flush=True)
-    subprocess.run(cmd, check=True)
+        print(f"[splitter] {video_path.name} hash={src_hash} mode={PIPELINE_MODE} res={res_label}", flush=True)
+        subprocess.run(cmd, check=True)
 
-    segs = sorted(work_dir.glob("seg_*.mp4"))
-    raw_per_seg = raw_total_bytes // max(1, len(segs))
+        segs = sorted(work_dir.glob("seg_*.mp4"))
+        if not segs:
+            raise RuntimeError("Aucun segment produit par ffmpeg")
+        raw_per_seg = raw_total_bytes // len(segs)
 
-    for idx, seg in enumerate(segs):
-        seg_id = f"{src_hash}-{PIPELINE_MODE}-v{PIPELINE_VERSION}-{idx:03d}"
-        out_mp4 = PROCESSED / f"{seg_id}.mp4"
-        out_wav = PROCESSED / f"{seg_id}.wav"
-        out_thumb = PROCESSED / f"{seg_id}.thumb.jpg"
-        frames_dir = PROCESSED / f"{seg_id}_frames"
-        has_thumb = False
-        skip_lang = False
+        for idx, seg in enumerate(segs):
+            seg_id = f"{src_hash}-{PIPELINE_MODE}-v{PIPELINE_VERSION}-{idx:03d}"
+            out_mp4 = PROCESSED / f"{seg_id}.mp4"
+            out_wav = PROCESSED / f"{seg_id}.wav"
+            out_thumb = PROCESSED / f"{seg_id}.thumb.jpg"
+            frames_dir = PROCESSED / f"{seg_id}_frames"
+            has_thumb = False
+            skip_lang = False
 
-        if PIPELINE_MODE != "cloud-only":
-            frames_dir.mkdir(exist_ok=True)
-            wav_tmp = PROCESSED / f"{seg_id}.tmp.wav"
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", str(seg), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(wav_tmp)],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            if wav_tmp.exists():
-                os.replace(wav_tmp, out_wav)
+            if PIPELINE_MODE != "cloud-only":
+                frames_dir.mkdir(exist_ok=True)
+                wav_tmp = PROCESSED / f"{seg_id}.tmp.wav"
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", str(seg), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(wav_tmp)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                if wav_tmp.exists():
+                    os.replace(wav_tmp, out_wav)
 
-            subprocess.run(
-                ["ffmpeg", "-y", "-i", str(seg), "-vf", "fps=1", str(frames_dir / "f_%03d.jpg")],
-                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-            )
-            has_thumb = make_thumbnail(frames_dir, out_thumb)
-            skip_lang, dec_info = decide_offload_audio(out_wav.exists())
-            with open(DECISION_LOG, "a") as df:
-                df.write(json.dumps({"segment_id": seg_id, **dec_info}) + "\n")
+                subprocess.run(
+                    ["ffmpeg", "-y", "-i", str(seg), "-vf", "fps=1", str(frames_dir / "f_%03d.jpg")],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                )
+                has_thumb = make_thumbnail(frames_dir, out_thumb)
+                cpu_now = read_cpu_pct()
+                skip_lang, dec_info = decide_offload_audio(out_wav.exists(), cpu_now)
+                with open(DECISION_LOG, "a") as df:
+                    df.write(json.dumps({"segment_id": seg_id, **dec_info}) + "\n")
 
-        tmp_mp4 = PROCESSED / f"{seg_id}.tmp.mp4"
-        shutil.move(str(seg), str(tmp_mp4))
-        os.replace(tmp_mp4, out_mp4)
+            tmp_mp4 = PROCESSED / f"{seg_id}.tmp.mp4"
+            shutil.move(str(seg), str(tmp_mp4))
+            os.replace(tmp_mp4, out_mp4)
 
-        manifest = {
-            "segment_id": seg_id,
-            "source_name": video_path.name,
-            "resolution": res_label,
-            "event_ts_ms": ingest_ts_ms,
-            "raw_bytes": raw_per_seg,
-            "skip_lang": skip_lang,
-            "video_path": str(out_mp4),
-            "thumb_path": str(out_thumb) if has_thumb else "",
-            "wav_path": str(out_wav) if out_wav.exists() else "",
-            "frames_dir": str(frames_dir) if frames_dir.exists() else "",
-        }
-        suffix = "ready.json" if PIPELINE_MODE == "cloud-only" else "split.json"
-        atomic_write_text(PROCESSED / f"{seg_id}.{suffix}", json.dumps(manifest))
+            manifest = {
+                "segment_id": seg_id,
+                "source_name": video_path.name,
+                "resolution": res_label,
+                "event_ts_ms": ingest_ts_ms,
+                "raw_bytes": raw_per_seg,
+                "skip_lang": skip_lang,
+                "video_path": str(out_mp4),
+                "thumb_path": str(out_thumb) if has_thumb else "",
+                "wav_path": str(out_wav) if out_wav.exists() else "",
+                "frames_dir": str(frames_dir) if frames_dir.exists() else "",
+            }
+            suffix = "ready.json" if PIPELINE_MODE == "cloud-only" else "split.json"
+            atomic_write_text(PROCESSED / f"{seg_id}.{suffix}", json.dumps(manifest))
 
-    shutil.rmtree(work_dir, ignore_errors=True)
-    shutil.move(str(video_path), str(DONE / f"{src_hash}_{ingest_ts_ms}_{video_path.name}"))
+        shutil.move(str(video_path), str(DONE / f"{src_hash}_{ingest_ts_ms}_{video_path.name}"))
+    except Exception:
+        shutil.move(str(video_path), str(FAILED / f"{ingest_ts_ms}_{video_path.name}"))
+        raise
+    finally:
+        shutil.rmtree(work_dir, ignore_errors=True)
 
 
 while True:
@@ -206,5 +231,5 @@ while True:
         try:
             process_video(f)
         except Exception as e:
-            print(f"[splitter] Erreur sur {f.name}: {e}", flush=True)
+            print(f"[splitter] Quarantaine {f.name} suite erreur: {e}", flush=True)
     time.sleep(0.5)

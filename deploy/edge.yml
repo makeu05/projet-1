@@ -58,6 +58,7 @@
         - /opt/vidp-edge/data
         - /opt/vidp-edge/data/inbox
         - /opt/vidp-edge/data/done
+        - /opt/vidp-edge/data/done/failed
         - /opt/vidp-edge/data/buffer
         - /opt/vidp-edge/data/buffer/clips
         - /opt/vidp-edge/data/policy
@@ -82,6 +83,7 @@
       loop:
         - /opt/vidp-edge/data/inbox
         - /opt/vidp-edge/data/done
+        - /opt/vidp-edge/data/done/failed
 
     - name: Copier les microservices Edge sur la VM
       ansible.builtin.copy:
@@ -110,13 +112,47 @@
         content: |
           {{ ansible_user }} ALL=(root) NOPASSWD: /usr/local/sbin/tc_limit.sh, /usr/local/sbin/tc_cut_2min.sh
 
-    - name: Configurer le compteur noyau nftables (hook postrouting) vers le Cloud
-      ansible.builtin.shell: |
-        nft delete table inet vidp 2>/dev/null || true
-        nft add table inet vidp
-        nft add counter inet vidp wan_cloud
-        nft add chain inet vidp egress '{ type filter hook postrouting priority 100 ; }'
-        nft add rule inet vidp egress ip daddr {{ cloud_ip }} tcp dport {{ cloud_port }} counter name wan_cloud
+    - name: Installer le script persistant du compteur nftables (sans flush global)
+      ansible.builtin.copy:
+        dest: /usr/local/sbin/setup_vidp_nft.sh
+        owner: root
+        group: root
+        mode: "0755"
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+          nft delete table inet vidp 2>/dev/null || true
+          nft add table inet vidp
+          nft add counter inet vidp wan_cloud
+          nft add chain inet vidp egress '{ type filter hook postrouting priority 100 ; }'
+          nft add rule inet vidp egress ip daddr {{ cloud_ip }} tcp dport {{ cloud_port }} counter name wan_cloud
+
+    - name: Installer le service systemd vidp-nft-counter (persiste au reboot apres Docker)
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/vidp-nft-counter.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=VidP-Edge nftables WAN counter
+          After=docker.service
+          Requires=docker.service
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/local/sbin/setup_vidp_nft.sh
+
+          [Install]
+          WantedBy=multi-user.target
+
+    - name: Activer et executer vidp-nft-counter.service
+      ansible.builtin.systemd:
+        name: vidp-nft-counter.service
+        daemon_reload: true
+        enabled: true
+        state: restarted
 
     - name: Autoriser lecture du compteur nftables sans mot de passe
       ansible.builtin.copy:
@@ -276,7 +312,7 @@
                 - /sys/fs/cgroup:/sys/fs/cgroup:ro
               command:
                 - '--config.dir=examples'
-                - '--config.names=tcp-syn-backlog,tcp-window-clamps,timers'
+                - '--config.names=tcp-syn-backlog,tcp-window-clamps,tcp-retransmit,kfree_skb,cfs-throttling,oomkill,timers'
               ports:
                 - "9435:9435"
               restart: unless-stopped
@@ -331,6 +367,6 @@
       ansible.builtin.shell: |
         docker rm -f edge-downscale-splitter edge-lang-subtitle edge-animal-detect edge-buffer-sender 2>/dev/null || true
         docker volume rm -f vidp-edge_edge_tmpfs 2>/dev/null || true
-        docker compose up -d --pull never --no-build
+        docker compose up -d --pull missing --no-build
       args:
         chdir: /opt/vidp-edge
