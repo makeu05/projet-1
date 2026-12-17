@@ -367,6 +367,6 @@
       ansible.builtin.shell: |
         docker rm -f edge-downscale-splitter edge-lang-subtitle edge-animal-detect edge-buffer-sender 2>/dev/null || true
         docker volume rm -f vidp-edge_edge_tmpfs 2>/dev/null || true
-        docker compose up -d --pull never --no-build
+        docker compose up -d --pull missing --no-build
       args:
         chdir: /opt/vidp-edge
