@@ -91,3 +91,127 @@ Root dispersion : 0.006572189 seconds
 Update interval : 1037.1 seconds
 Leap status     : Normal
 
+=== 2026-12-07 16:20:41 ===
+[HOST]
+Reference ID    : 266D6602 (38.109.102.2)
+Stratum         : 5
+Ref time (UTC)  : Mon Dec 07 15:20:04 2026
+System time     : 0.005441119 seconds slow of NTP time
+Last offset     : -0.010858611 seconds
+RMS offset      : 0.013305876 seconds
+Frequency       : 23.678 ppm fast
+Residual freq   : -42.035 ppm
+Skew            : 78.506 ppm
+Root delay      : 0.046514262 seconds
+Root dispersion : 0.020529788 seconds
+Update interval : 64.6 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : 00000000 ()
+Stratum         : 0
+Ref time (UTC)  : Thu Jan 01 00:00:00 1970
+System time     : 0.000000006 seconds fast of NTP time
+Last offset     : +0.000000000 seconds
+RMS offset      : 0.000000000 seconds
+Frequency       : 12.530 ppm fast
+Residual freq   : +0.000 ppm
+Skew            : 0.000 ppm
+Root delay      : 1.000000000 seconds
+Root dispersion : 1.000000000 seconds
+Update interval : 0.0 seconds
+Leap status     : Not synchronised
+
+=== 2026-12-07 19:16:44 ===
+[HOST]
+Reference ID    : 67615B1A (103.97.91.26)
+Stratum         : 5
+Ref time (UTC)  : Mon Dec 07 18:16:25 2026
+System time     : 0.001341647 seconds slow of NTP time
+Last offset     : -0.005840844 seconds
+RMS offset      : 0.218848646 seconds
+Frequency       : 17.823 ppm fast
+Residual freq   : -12.509 ppm
+Skew            : 21.155 ppm
+Root delay      : 0.300760895 seconds
+Root dispersion : 0.006440855 seconds
+Update interval : 64.3 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : 00000000 ()
+Stratum         : 0
+Ref time (UTC)  : Thu Jan 01 00:00:00 1970
+System time     : 0.000000001 seconds fast of NTP time
+Last offset     : +0.000000000 seconds
+RMS offset      : 0.000000000 seconds
+Frequency       : 12.530 ppm fast
+Residual freq   : +0.000 ppm
+Skew            : 0.000 ppm
+Root delay      : 1.000000000 seconds
+Root dispersion : 1.000000000 seconds
+Update interval : 0.0 seconds
+Leap status     : Not synchronised
+
+=== 2026-12-17 13:47:06 ===
+[HOST]
+Reference ID    : C40A373A (ntp6.inx.net.za)
+Stratum         : 3
+Ref time (UTC)  : Thu Dec 17 12:44:16 2026
+System time     : 0.000886004 seconds fast of NTP time
+Last offset     : -0.000939194 seconds
+RMS offset      : 0.001718038 seconds
+Frequency       : 14.013 ppm fast
+Residual freq   : +0.026 ppm
+Skew            : 3.903 ppm
+Root delay      : 0.114208885 seconds
+Root dispersion : 0.024934674 seconds
+Update interval : 259.7 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : 00000000 ()
+Stratum         : 0
+Ref time (UTC)  : Thu Jan 01 00:00:00 1970
+System time     : 0.000000008 seconds fast of NTP time
+Last offset     : +0.000000000 seconds
+RMS offset      : 0.000000000 seconds
+Frequency       : 8.299 ppm fast
+Residual freq   : +0.000 ppm
+Skew            : 0.000 ppm
+Root delay      : 1.000000000 seconds
+Root dispersion : 1.000000000 seconds
+Update interval : 0.0 seconds
+Leap status     : Not synchronised
+
+=== 2026-12-17 13:52:24 ===
+[HOST]
+Reference ID    : C40A373A (ntp6.inx.net.za)
+Stratum         : 3
+Ref time (UTC)  : Thu Dec 17 12:48:35 2026
+System time     : 0.001213844 seconds fast of NTP time
+Last offset     : +0.000374135 seconds
+RMS offset      : 0.001634162 seconds
+Frequency       : 14.120 ppm fast
+Residual freq   : +0.029 ppm
+Skew            : 3.676 ppm
+Root delay      : 0.114208885 seconds
+Root dispersion : 0.027076891 seconds
+Update interval : 258.1 seconds
+Leap status     : Normal
+
+[EDGE]
+Reference ID    : 00000000 ()
+Stratum         : 0
+Ref time (UTC)  : Thu Jan 01 00:00:00 1970
+System time     : 0.000000010 seconds fast of NTP time
+Last offset     : +0.000000000 seconds
+RMS offset      : 0.000000000 seconds
+Frequency       : 8.299 ppm fast
+Residual freq   : +0.000 ppm
+Skew            : 0.000 ppm
+Root delay      : 1.000000000 seconds
+Root dispersion : 1.000000000 seconds
+Update interval : 0.0 seconds
+Leap status     : Not synchronised
+

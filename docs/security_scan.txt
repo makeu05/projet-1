@@ -1,18 +1,1386 @@
-=== TRIVY : vidp-edge-api-aggregator:latest ===
-2026-12-05T09:01:59+01:00	INFO	[vulndb] Need to update DB
-2026-12-05T09:01:59+01:00	INFO	[vulndb] Downloading vulnerability DB...
-2026-12-05T09:01:59+01:00	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
-2026-12-05T09:06:59+01:00	WARN	Provide a higher timeout value, see https://trivy.dev/docs/dev/guide/references/troubleshooting#timeout
-2026-12-05T09:06:59+01:00	FATAL	Fatal error	run error: init error: DB error: failed to download vulnerability DB: OCI artifact error: failed to download vulnerability DB: failed to download artifact from mirror.gcr.io/aquasec/trivy-db:2: oci download error: copy error: context deadline exceeded
-=== TRIVY : vidp-edge-buffer-sender:latest ===
-2026-12-05T09:07:00+01:00	INFO	[vulndb] Need to update DB
-2026-12-05T09:07:00+01:00	INFO	[vulndb] Downloading vulnerability DB...
-2026-12-05T09:07:00+01:00	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
-2026-12-05T09:12:00+01:00	WARN	Provide a higher timeout value, see https://trivy.dev/docs/dev/guide/references/troubleshooting#timeout
-2026-12-05T09:12:00+01:00	FATAL	Fatal error	run error: init error: DB error: failed to download vulnerability DB: OCI artifact error: failed to download vulnerability DB: failed to download artifact from mirror.gcr.io/aquasec/trivy-db:2: oci download error: copy error: context deadline exceeded
-=== TRIVY : vidp-edge-downscale-splitter:latest ===
-2026-12-05T09:12:00+01:00	INFO	[vulndb] Need to update DB
-2026-12-05T09:12:00+01:00	INFO	[vulndb] Downloading vulnerability DB...
-2026-12-05T09:12:00+01:00	INFO	[vulndb] Downloading artifact...	repo="mirror.gcr.io/aquasec/trivy-db:2"
-2026-12-05T09:17:00+01:00	WARN	Provide a higher timeout value, see https://trivy.dev/docs/dev/guide/references/troubleshooting#timeout
-2026-12-05T09:17:00+01:00	FATAL	Fatal error	run error: init error: DB error: failed to download vulnerability DB: OCI artifact error: failed to download vulnerability DB: failed to download artifact from mirror.gcr.io/aquasec/trivy-db:2: oci download error: copy error: context deadline exceeded
+=== TRIVY CONFIG (IaC Terraform & Compose) ===
+Scan config files for misconfigurations
+
+Usage:
+  trivy config [flags] DIR
+
+Aliases:
+  config, conf
+
+Cache Flags
+      --cache-backend string   [EXPERIMENTAL] cache backend (e.g. redis://localhost:6379) (default "memory")
+      --cache-ttl duration     cache TTL when using Redis as cache backend
+      --redis-ca string        Redis CA file location, if using Redis as cache backend
+      --redis-cert string      Redis certificate file location, if using Redis as cache backend
+      --redis-key string       Redis key file location, if using Redis as cache backend
+      --redis-tls              enable Redis TLS with public certificates, if using Redis as cache backend
+
+Misconfiguration Flags
+      --ansible-extra-vars strings        set additional variables as key=value or @file (YAML/JSON)
+      --ansible-inventory strings         specify inventory host path or a comma-separated host list
+      --ansible-playbook strings          specify playbook file path(s) to scan
+      --cf-params strings                 specify paths to override the CloudFormation parameters files
+      --checks-bundle-repository string   OCI registry URL to retrieve checks bundle from (default "mirror.gcr.io/aquasec/trivy-checks:2")
+      --config-file-schemas strings       specify paths to JSON configuration file schemas to determine that a file matches some configuration and pass the schema to Rego checks for type checking
+      --helm-api-versions strings         Available API versions used for Capabilities.APIVersions. This flag is the same as the api-versions flag of the helm template command. (can specify multiple or separate values with commas: policy/v1/PodDisruptionBudget,apps/v1/Deployment)
+      --helm-kube-version string          Kubernetes version used for Capabilities.KubeVersion. This flag is the same as the kube-version flag of the helm template command.
+      --helm-set strings                  specify Helm values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
+      --helm-set-file strings             specify Helm values from respective files specified via the command line (can specify multiple or separate values with commas: key1=path1,key2=path2)
+      --helm-set-string strings           specify Helm string values on the command line (can specify multiple or separate values with commas: key1=val1,key2=val2)
+      --helm-values strings               specify paths to override the Helm values.yaml files
+      --include-non-failures              include successes, available with '--scanners misconfig'
+      --misconfig-scanners strings        comma-separated list of misconfig scanners to use for misconfiguration scanning (default [azure-arm,cloudformation,dockerfile,helm,kubernetes,terraform,terraformplan-json,terraformplan-snapshot,ansible])
+      --raw-config-scanners strings       specify the types of scanners that will also scan raw configurations. For example, scanners will scan a non-adapted configuration into a shared state (allowed values: terraform)
+      --render-cause strings              specify configuration types for which the rendered causes will be shown in the table report (allowed values: terraform,ansible)
+      --tf-exclude-downloaded-modules     exclude misconfigurations for downloaded terraform modules
+      --tf-vars strings                   specify paths to override the Terraform tfvars files
+
+Module Flags
+      --enable-modules strings   [EXPERIMENTAL] module names to enable
+      --module-dir string        specify the directory of the WASM modules to load (default "/home/belva/.trivy/modules")
+
+Registry Flags
+      --password strings        password. Comma-separated passwords allowed. TRIVY_PASSWORD should be used for security reasons.
+      --password-stdin          password from stdin. Comma-separated passwords are not supported.
+      --registry-token string   registry token
+      --username strings        username. Comma-separated usernames allowed.
+
+Rego Flags
+      --check-namespaces strings    Rego namespaces
+      --config-check strings        specify the paths to the Rego check files or to the directories containing them, applying config files
+      --config-data strings         specify paths from which data for the Rego checks will be recursively loaded
+      --include-deprecated-checks   include deprecated checks
+      --rego-error-limit int        maximum number of compile errors allowed during Rego policy evaluation (default 10)
+      --skip-check-update           skip fetching rego check updates
+      --trace-rego                  enable more verbose trace output for custom queries
+
+Kubernetes Flags
+      --k8s-version string   specify k8s version to validate outdated APIs against (example: 1.21.0)
+
+Report Flags
+      --compliance string          compliance report to generate
+      --exit-code int              specify exit code when any security issues are found
+  -f, --format string              format
+                                   Allowed values:
+                                     - table
+                                     - json
+                                     - template
+                                     - sarif
+                                     - cyclonedx
+                                     - spdx
+                                     - spdx-json
+                                     - github
+                                     - cosign-vuln
+                                    (default "table")
+      --ignore-policy string       specify the Rego file path to evaluate each vulnerability
+      --ignorefile string          specify .trivyignore file (empty string disables loading) (default ".trivyignore")
+  -o, --output string              output file name
+      --output-plugin-arg string   [EXPERIMENTAL] output plugin arguments
+      --report string              specify a compliance report format for the output (allowed values: all,summary) (default "all")
+  -s, --severity strings           severities of security issues to be displayed
+                                   Allowed values:
+                                     - UNKNOWN
+                                     - LOW
+                                     - MEDIUM
+                                     - HIGH
+                                     - CRITICAL
+                                    (default [UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL])
+      --table-mode strings         [EXPERIMENTAL] tables that will be displayed in 'table' format (allowed values: summary,detailed) (default [summary,detailed])
+  -t, --template string            output template (file path must have .tpl extension)
+
+Scan Flags
+      --disable-telemetry       disable sending anonymous usage data to Aqua
+      --file-patterns strings   specify config file patterns
+      --skip-dirs strings       specify the directories or glob patterns to skip
+      --skip-files strings      specify the files or glob patterns to skip
+      --skip-version-check      suppress notices about version updates and Trivy announcements
+
+Global Flags:
+      --cacert string             Path to PEM-encoded CA certificate file
+      --cache-dir string          cache directory (default "/home/belva/.cache/trivy")
+  -c, --config string             config path (empty string disables loading) (default "trivy.yaml")
+  -d, --debug                     debug mode
+      --generate-default-config   write the default config to trivy-default.yaml
+      --insecure                  allow insecure server connections
+  -q, --quiet                     suppress progress bar and log output
+      --timeout duration          timeout (default 5m0s)
+  -v, --version                   show version
+
+=== TRIVY IMAGE : vidp-edge-animal-detect:latest ===
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ vidp-edge-animal-detect:latest (debian 13.8)                                     │   debian   │        7        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/coloredlogs-15.0.1.dist-info/METADATA     │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/flatbuffers-25.12.19.dist-info/METADATA   │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/humanfriendly-10.0.dist-info/METADATA     │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/mpmath-1.3.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/numpy-1.26.4.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/onnxruntime-1.20.1.dist-info/METADATA     │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/opencv_python_headless-4.10.0.84.dist-in- │ python-pkg │        0        │    -    │
+│ fo/METADATA                                                                      │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/packaging-26.4.dist-info/METADATA         │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/protobuf-7.36.2.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/sympy-1.14.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+└──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+vidp-edge-animal-detect:latest (debian 13.8)
+============================================
+Total: 7 (HIGH: 7, CRITICAL: 0)
+
+┌─────────────────────────┬─────────────────┬──────────┬────────┬───────────────────┬──────────────────────┬──────────────────────────────────────────────────────────────┐
+│         Library         │  Vulnerability  │ Severity │ Status │ Installed Version │    Fixed Version     │                            Title                             │
+├─────────────────────────┼─────────────────┼──────────┼────────┼───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libssl3t64              │ CVE-2026-107494 │ HIGH     │ fixed  │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        ├───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libzstd1                │ CVE-2026-124851 │          │        │ 1.5.7+dfsg-1      │ 1.5.7+dfsg-1+deb13u1 │ zstd: Zstandard Information Disclosure via Uninitialized     │
+│                         │                 │          │        │                   │                      │ Buffer                                                       │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124851                  │
+├─────────────────────────┼─────────────────┤          │        ├───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ openssl                 │ CVE-2026-107494 │          │        │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│ openssl-provider-legacy │ CVE-2026-107494 │          │        │                   │                      │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+└─────────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴──────────────────────┴──────────────────────────────────────────────────────────────┘
+
+=== TRIVY IMAGE : vidp-edge-api-aggregator:base ===
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ vidp-edge-api-aggregator:base (debian 13.8)                                      │   debian   │        7        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/annotated_types-0.8.0.dist-info/METADATA  │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/anyio-4.16.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/boto3-1.35.90.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/botocore-1.35.99.dist-info/METADATA       │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/click-8.5.1.dist-info/METADATA            │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/fastapi-0.115.6.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/h11-0.16.0.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/httptools-0.9.0.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/idna-3.20.dist-info/METADATA              │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/jmespath-1.1.0.dist-info/METADATA         │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/prometheus_client-0.21.1.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pydantic-2.14.4.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pydantic_core-2.50.5.dist-info/METADATA   │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/python_dateutil-2.9.0.post0.dist-info/ME- │ python-pkg │        0        │    -    │
+│ TADATA                                                                           │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/python_dotenv-1.2.4.dist-info/METADATA    │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/python_multipart-0.0.20.dist-info/METADA- │ python-pkg │        3        │    -    │
+│ TA                                                                               │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pyyaml-6.0.4.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/s3transfer-0.10.4.dist-info/METADATA      │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/six-1.17.0.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/starlette-0.41.3.dist-info/METADATA       │ python-pkg │        3        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/typing_extensions-4.16.0.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/typing_inspection-0.4.5.dist-info/METADA- │ python-pkg │        0        │    -    │
+│ TA                                                                               │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/urllib3-2.8.0.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/uvicorn-0.32.1.dist-info/METADATA         │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/uvloop-0.23.0.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/watchfiles-1.3.0.dist-info/METADATA       │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/websockets-17.4.dist-info/METADATA        │ python-pkg │        0        │    -    │
+└──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+vidp-edge-api-aggregator:base (debian 13.8)
+===========================================
+Total: 7 (HIGH: 7, CRITICAL: 0)
+
+┌─────────────────────────┬─────────────────┬──────────┬────────┬───────────────────┬──────────────────────┬──────────────────────────────────────────────────────────────┐
+│         Library         │  Vulnerability  │ Severity │ Status │ Installed Version │    Fixed Version     │                            Title                             │
+├─────────────────────────┼─────────────────┼──────────┼────────┼───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libssl3t64              │ CVE-2026-107494 │ HIGH     │ fixed  │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        ├───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libzstd1                │ CVE-2026-124851 │          │        │ 1.5.7+dfsg-1      │ 1.5.7+dfsg-1+deb13u1 │ zstd: Zstandard Information Disclosure via Uninitialized     │
+│                         │                 │          │        │                   │                      │ Buffer                                                       │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124851                  │
+├─────────────────────────┼─────────────────┤          │        ├───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ openssl                 │ CVE-2026-107494 │          │        │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│ openssl-provider-legacy │ CVE-2026-107494 │          │        │                   │                      │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+└─────────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴──────────────────────┴──────────────────────────────────────────────────────────────┘
+
+Python (python-pkg)
+===================
+Total: 6 (HIGH: 6, CRITICAL: 0)
+
+┌─────────────────────────────┬────────────────┬──────────┬────────┬───────────────────┬───────────────┬──────────────────────────────────────────────────────────────┐
+│           Library           │ Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                            Title                             │
+├─────────────────────────────┼────────────────┼──────────┼────────┼───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ python-multipart (METADATA) │ CVE-2026-24486 │ HIGH     │ fixed  │ 0.0.20            │ 0.0.22        │ python-multipart: Python-Multipart: Arbitrary file write via │
+│                             │                │          │        │                   │               │ path traversal vulnerability                                 │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-24486                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-42561 │          │        │                   │ 0.0.27        │ python-multipart: python-multipart: Denial of Service via    │
+│                             │                │          │        │                   │               │ excessive multipart part headers                             │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-42561                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-53539 │          │        │                   │ 0.0.30        │ python-multipart: Python-Multipart: Denial of Service via    │
+│                             │                │          │        │                   │               │ crafted form-urlencoded bodies                               │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-53539                   │
+├─────────────────────────────┼────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ starlette (METADATA)        │ CVE-2025-62727 │          │        │ 0.41.3            │ 0.49.1        │ starlette: Starlette DoS via Range header merging            │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2025-62727                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-48818 │          │        │                   │ 1.1.0         │ starlette: Starlette: SSRF and NTLM credential theft via UNC │
+│                             │                │          │        │                   │               │ paths in StaticFiles...                                      │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-48818                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-54283 │          │        │                   │ 1.3.1         │ starlette: Starlette: request.form() limits silently ignored │
+│                             │                │          │        │                   │               │ for application/x-www-form-urlencoded enable DoS             │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-54283                   │
+└─────────────────────────────┴────────────────┴──────────┴────────┴───────────────────┴───────────────┴──────────────────────────────────────────────────────────────┘
+
+=== TRIVY IMAGE : vidp-edge-api-aggregator:latest ===
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ vidp-edge-api-aggregator:latest (debian 13.8)                                    │   debian   │        7        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/annotated_types-0.8.0.dist-info/METADATA  │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/anyio-4.16.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/boto3-1.35.90.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/botocore-1.35.99.dist-info/METADATA       │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/click-8.5.1.dist-info/METADATA            │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/fastapi-0.115.6.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/h11-0.16.0.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/httptools-0.9.0.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/idna-3.20.dist-info/METADATA              │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/jmespath-1.1.0.dist-info/METADATA         │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/prometheus_client-0.21.1.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pydantic-2.14.4.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pydantic_core-2.50.5.dist-info/METADATA   │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/python_dateutil-2.9.0.post0.dist-info/ME- │ python-pkg │        0        │    -    │
+│ TADATA                                                                           │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/python_dotenv-1.2.4.dist-info/METADATA    │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/python_multipart-0.0.20.dist-info/METADA- │ python-pkg │        3        │    -    │
+│ TA                                                                               │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pyyaml-6.0.4.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/s3transfer-0.10.4.dist-info/METADATA      │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/six-1.17.0.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/starlette-0.41.3.dist-info/METADATA       │ python-pkg │        3        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/typing_extensions-4.16.0.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/typing_inspection-0.4.5.dist-info/METADA- │ python-pkg │        0        │    -    │
+│ TA                                                                               │            │                 │         │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/urllib3-2.8.0.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/uvicorn-0.32.1.dist-info/METADATA         │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/uvloop-0.23.0.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/watchfiles-1.3.0.dist-info/METADATA       │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/websockets-17.4.dist-info/METADATA        │ python-pkg │        0        │    -    │
+└──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+vidp-edge-api-aggregator:latest (debian 13.8)
+=============================================
+Total: 7 (HIGH: 7, CRITICAL: 0)
+
+┌─────────────────────────┬─────────────────┬──────────┬────────┬───────────────────┬──────────────────────┬──────────────────────────────────────────────────────────────┐
+│         Library         │  Vulnerability  │ Severity │ Status │ Installed Version │    Fixed Version     │                            Title                             │
+├─────────────────────────┼─────────────────┼──────────┼────────┼───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libssl3t64              │ CVE-2026-107494 │ HIGH     │ fixed  │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        ├───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libzstd1                │ CVE-2026-124851 │          │        │ 1.5.7+dfsg-1      │ 1.5.7+dfsg-1+deb13u1 │ zstd: Zstandard Information Disclosure via Uninitialized     │
+│                         │                 │          │        │                   │                      │ Buffer                                                       │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124851                  │
+├─────────────────────────┼─────────────────┤          │        ├───────────────────┼──────────────────────┼──────────────────────────────────────────────────────────────┤
+│ openssl                 │ CVE-2026-107494 │          │        │ 3.5.9-1~deb13u1   │ 3.5.10-1~deb13u1     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│ openssl-provider-legacy │ CVE-2026-107494 │          │        │                   │                      │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                   │                      │ queueing                                                     │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                   │                      ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                   │                      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                   │                      │ stream handling...                                           │
+│                         │                 │          │        │                   │                      │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+└─────────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴──────────────────────┴──────────────────────────────────────────────────────────────┘
+
+Python (python-pkg)
+===================
+Total: 6 (HIGH: 6, CRITICAL: 0)
+
+┌─────────────────────────────┬────────────────┬──────────┬────────┬───────────────────┬───────────────┬──────────────────────────────────────────────────────────────┐
+│           Library           │ Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                            Title                             │
+├─────────────────────────────┼────────────────┼──────────┼────────┼───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ python-multipart (METADATA) │ CVE-2026-24486 │ HIGH     │ fixed  │ 0.0.20            │ 0.0.22        │ python-multipart: Python-Multipart: Arbitrary file write via │
+│                             │                │          │        │                   │               │ path traversal vulnerability                                 │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-24486                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-42561 │          │        │                   │ 0.0.27        │ python-multipart: python-multipart: Denial of Service via    │
+│                             │                │          │        │                   │               │ excessive multipart part headers                             │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-42561                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-53539 │          │        │                   │ 0.0.30        │ python-multipart: Python-Multipart: Denial of Service via    │
+│                             │                │          │        │                   │               │ crafted form-urlencoded bodies                               │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-53539                   │
+├─────────────────────────────┼────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ starlette (METADATA)        │ CVE-2025-62727 │          │        │ 0.41.3            │ 0.49.1        │ starlette: Starlette DoS via Range header merging            │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2025-62727                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-48818 │          │        │                   │ 1.1.0         │ starlette: Starlette: SSRF and NTLM credential theft via UNC │
+│                             │                │          │        │                   │               │ paths in StaticFiles...                                      │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-48818                   │
+│                             ├────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                             │ CVE-2026-54283 │          │        │                   │ 1.3.1         │ starlette: Starlette: request.form() limits silently ignored │
+│                             │                │          │        │                   │               │ for application/x-www-form-urlencoded enable DoS             │
+│                             │                │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-54283                   │
+└─────────────────────────────┴────────────────┴──────────┴────────┴───────────────────┴───────────────┴──────────────────────────────────────────────────────────────┘
+
+=== TRIVY IMAGE : vidp-edge-downscale-splitter:latest ===
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                Target                                │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ vidp-edge-downscale-splitter:latest (alpine 3.24.4)                  │   alpine   │       173       │    -    │
+├──────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA │ python-pkg │        0        │    -    │
+└──────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+vidp-edge-downscale-splitter:latest (alpine 3.24.4)
+===================================================
+Total: 173 (HIGH: 165, CRITICAL: 8)
+
+┌──────────────────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬──────────────────────────────────────────────────────────────┐
+│       Library        │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                            Title                             │
+├──────────────────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ busybox              │ CVE-2026-140044 │ HIGH     │ fixed  │ 1.37.0-r31        │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured    │
+│                      │                 │          │        │                   │               │ HTTP daemon document root                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044                  │
+├──────────────────────┤                 │          │        │                   │               │                                                              │
+│ busybox-binsh        │                 │          │        │                   │               │                                                              │
+│                      │                 │          │        │                   │               │                                                              │
+│                      │                 │          │        │                   │               │                                                              │
+├──────────────────────┼─────────────────┼──────────┤        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ ffmpeg               │ CVE-2026-135736 │ CRITICAL │        │ 8.1.3-r0          │ 8.1.4-r0      │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libavcodec    │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libavdevice   │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libavfilter   │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libavformat   │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libavutil     │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libswresample │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│ ffmpeg-libswscale    │ CVE-2026-135736 │ CRITICAL │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds write via deband filter   │
+│                      │                 │          │        │                   │               │ coupling command                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135736                  │
+│                      ├─────────────────┼──────────┤        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125202 │ HIGH     │        │                   │               │ ffmpeg: FFmpeg: Arbitrary code execution via heap buffer     │
+│                      │                 │          │        │                   │               │ overflow in VAAPI HEVC...                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125202                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125204 │          │        │                   │               │ ffmpeg: heap buffer overflow in libwebp encoder conditional  │
+│                      │                 │          │        │                   │               │ replenishment                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125204                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125213 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via crafted PSD     │
+│                      │                 │          │        │                   │               │ image                                                        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125213                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125229 │          │        │                   │               │ ffmpeg: out-of-bounds memory access in Huffyuv/FFVHUFF       │
+│                      │                 │          │        │                   │               │ median predictor                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125229                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125233 │          │        │                   │               │ ffmpeg: heap buffer overflow via DVB subtitle encoder        │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125233                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125250 │          │        │                   │               │ ffmpeg: heap buffer overflow via GIF encoder                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125250                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-125259 │          │        │                   │               │ ffmpeg: ffmpeg: Heap-based buffer overflow via integer       │
+│                      │                 │          │        │                   │               │ overflow in ProRes encoder                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-125259                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135722 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via zero-channel    │
+│                      │                 │          │        │                   │               │ audio stream                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135722                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135723 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted IMF            │
+│                      │                 │          │        │                   │               │ Composition Playlist                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135723                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135725 │          │        │                   │               │ ffmpeg: FFmpeg: arbitrary code execution via stack-based     │
+│                      │                 │          │        │                   │               │ buffer overflow in RTMP packet...                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135725                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135734 │          │        │                   │               │ ffmpeg: ffmpeg: arbitrary code execution via out-of-bounds   │
+│                      │                 │          │        │                   │               │ write in deflicker filter                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135734                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135737 │          │        │                   │               │ ffmpeg: ffmpeg: Memory corruption via crafted video in       │
+│                      │                 │          │        │                   │               │ tmidequalizer filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135737                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135738 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via heap            │
+│                      │                 │          │        │                   │               │ out-of-bounds write in signal statistics...                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135738                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135739 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via out-of-bounds read in  │
+│                      │                 │          │        │                   │               │ scale filter                                                 │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135739                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135740 │          │        │                   │               │ ffmpeg: ffmpeg: Arbitrary code execution via crafted video   │
+│                      │                 │          │        │                   │               │ in readeia608 filter                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135740                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135742 │          │        │                   │               │ ffmpeg: ffmpeg: Denial of Service via heap buffer overflow   │
+│                      │                 │          │        │                   │               │ in zmq filters...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135742                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-135743 │          │        │                   │               │ ffmpeg: ffmpeg: Heap out-of-bounds read/write via dynaudnorm │
+│                      │                 │          │        │                   │               │ filter gausssize resize                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-135743                  │
+├──────────────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ krb5-libs            │ CVE-2026-107364 │          │        │ 1.22.2-r1         │ 1.22.3-r0     │ krb5: Unauthenticated KDC DoS based on ASN.1 decoder read    │
+│                      │                 │          │        │                   │               │ overrun                                                      │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107364                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112315 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory leak DoS in    │
+│                      │                 │          │        │                   │               │ RPCSEC_GSS buffer decode...                                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112315                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112316 │          │        │                   │               │ krb5: MIT krb5 kadmind authenticated memory leak DoS in      │
+│                      │                 │          │        │                   │               │ xdr_krb5_tl_data() decode failure...                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112316                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112317 │          │        │                   │               │ krb5: MIT krb5 KDC unauthenticated memory leak DoS in KDB    │
+│                      │                 │          │        │                   │               │ keytab key...                                                │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112317                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112318 │          │        │                   │               │ krb5: MIT krb5 kadmind authenticated DoS exploiting          │
+│                      │                 │          │        │                   │               │ dereference of null policy name...                           │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112318                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112319 │          │        │                   │               │ krb5: MIT krb5 kadmind authenticated memory exhaustion DoS   │
+│                      │                 │          │        │                   │               │ via unbounded RPC XDR...                                     │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112319                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112320 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory leak DoS via   │
+│                      │                 │          │        │                   │               │ GSS-RPC auth flavor...                                       │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112320                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112321 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory leak DoS via   │
+│                      │                 │          │        │                   │               │ AUTH_GSSAPI_INIT error paths...                              │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112321                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112322 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated CPU DoS via           │
+│                      │                 │          │        │                   │               │ AUTH_GSSAPI client states cleanup...                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112322                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-112323 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory exhaustion via │
+│                      │                 │          │        │                   │               │ failed AUTH_GSSAPI_INIT requests                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112323                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-118380 │          │        │                   │               │ krb5: kadmind: request alteration and protected information  │
+│                      │                 │          │        │                   │               │ disclosure                                                   │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-118380                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-119079 │          │        │                   │               │ krb5: MIT krb5 KDC unauthenticated CPU DoS via quadratic     │
+│                      │                 │          │        │                   │               │ ASN.1 SEQUENCE OF...                                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-119079                  │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-40355  │          │        │                   │               │ krb5: MIT Kerberos 5: Denial of Service via NULL pointer     │
+│                      │                 │          │        │                   │               │ dereference in...                                            │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-40355                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-40356  │          │        │                   │               │ krb5: MIT Kerberos 5 (krb5): Denial of Service via integer   │
+│                      │                 │          │        │                   │               │ underflow and...                                             │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-40356                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-71199  │          │        │                   │               │ krb5: Alteration of authentication indicators in CAMMAC      │
+│                      │                 │          │        │                   │               │ container                                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-71199                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-71200  │          │        │                   │               │ krb5: Unauthenticated KDC NULL pointer dereference KDC DoS   │
+│                      │                 │          │        │                   │               │ via crafted PKINIT pre-auth...                               │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-71200                   │
+├──────────────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ libcrypto3           │ CVE-2026-107494 │          │        │ 3.5.9-r0          │ 3.5.10-r0     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                      │                 │          │        │                   │               │ queueing                                                     │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                      ├─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-124709 │          │        │                   │ 3.5.9-r2      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                      │                 │          │        │                   │               │ stream handling...                                           │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├──────────────────────┼─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│ libssl3              │ CVE-2026-107494 │          │        │                   │ 3.5.10-r0     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                      │                 │          │        │                   │               │ queueing                                                     │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                      ├─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-124709 │          │        │                   │ 3.5.9-r2      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                      │                 │          │        │                   │               │ stream handling...                                           │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├──────────────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ libxml2              │ CVE-2026-11979  │          │        │ 2.13.9-r3         │ 2.13.9-r5     │ libxml2: libxml2: Arbitrary code execution in xmlcatalog     │
+│                      │                 │          │        │                   │               │ utility via buffer overflow                                  │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-11979                   │
+│                      ├─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-86138  │          │        │                   │ 2.13.9-r4     │ libxml2: libxml2: Arbitrary code execution via heap-based    │
+│                      │                 │          │        │                   │               │ buffer overflow                                              │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-86138                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-86139  │          │        │                   │               │ libxml2: libxml2: Integer overflow in xmlURIEscapeStr may    │
+│                      │                 │          │        │                   │               │ lead to arbitrary code execution...                          │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-86139                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-86140  │          │        │                   │               │ libxml2: libxml2: Arbitrary code execution via stack-based   │
+│                      │                 │          │        │                   │               │ buffer overflow in xmlSnprintfElements                       │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-86140                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-86142  │          │        │                   │               │ libxml2: libxml2: Heap-based buffer overflow in xmlXPtrEval  │
+│                      │                 │          │        │                   │               │ due to xpointer length saturation...                         │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-86142                   │
+│                      ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│                      │ CVE-2026-86143  │          │        │                   │               │ libxml2: libxml2: Data integrity issues due to integer       │
+│                      │                 │          │        │                   │               │ overflow in write callbacks...                               │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-86143                   │
+├──────────────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ ssl_client           │ CVE-2026-140044 │          │        │ 1.37.0-r31        │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured    │
+│                      │                 │          │        │                   │               │ HTTP daemon document root                                    │
+│                      │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044                  │
+└──────────────────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴──────────────────────────────────────────────────────────────┘
+
+=== TRIVY IMAGE : vidp-edge-lang-subtitle:latest ===
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ vidp-edge-lang-subtitle:latest (debian 13.7)                                     │   debian   │        8        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/anyio-4.16.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/av-15.1.0.dist-info/METADATA              │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/click-8.5.1.dist-info/METADATA            │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/ctranslate2-4.9.0.dist-info/METADATA      │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/faster_whisper-1.2.1.dist-info/METADATA   │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/filelock-4.2.12.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/flatbuffers-25.12.19.dist-info/METADATA   │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/fsspec-2026.9.0.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/h11-0.16.0.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/hf_xet-1.8.0.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/httpcore2-2.16.2.dist-info/METADATA       │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/httpx2-2.16.2.dist-info/METADATA          │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/huggingface_hub-2.4.0.dist-info/METADATA  │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/idna-3.20.dist-info/METADATA              │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/numpy-2.5.5.dist-info/METADATA            │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/onnxruntime-1.32.0.dist-info/METADATA     │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/packaging-26.3.dist-info/METADATA         │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/protobuf-7.36.2.dist-info/METADATA        │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pyyaml-6.0.3.dist-info/METADATA           │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/tokenizers-0.23.3.dist-info/METADATA      │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/tqdm-4.70.1.dist-info/METADATA            │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/truststore-0.10.5.dist-info/METADATA      │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/typing_extensions-4.16.0.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+└──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+vidp-edge-lang-subtitle:latest (debian 13.7)
+============================================
+Total: 8 (HIGH: 8, CRITICAL: 0)
+
+┌─────────────────────────┬─────────────────┬──────────┬────────┬─────────────────────────────┬──────────────────────────────────┬──────────────────────────────────────────────────────────────┐
+│         Library         │  Vulnerability  │ Severity │ Status │      Installed Version      │          Fixed Version           │                            Title                             │
+├─────────────────────────┼─────────────────┼──────────┼────────┼─────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libssl3t64              │ CVE-2026-107494 │ HIGH     │ fixed  │ 3.5.7-1~deb13u3             │ 3.5.10-1~deb13u1                 │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                             │                                  │ queueing                                                     │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                             │                                  ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                             │                                  │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                             │                                  │ stream handling...                                           │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        ├─────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│ libzstd1                │ CVE-2026-124851 │          │        │ 1.5.7+dfsg-1                │ 1.5.7+dfsg-1+deb13u1             │ zstd: Zstandard Information Disclosure via Uninitialized     │
+│                         │                 │          │        │                             │                                  │ Buffer                                                       │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-124851                  │
+├─────────────────────────┼─────────────────┤          │        ├─────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│ openssl                 │ CVE-2026-107494 │          │        │ 3.5.7-1~deb13u3             │ 3.5.10-1~deb13u1                 │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                             │                                  │ queueing                                                     │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                             │                                  ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                             │                                  │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                             │                                  │ stream handling...                                           │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        │                             │                                  ├──────────────────────────────────────────────────────────────┤
+│ openssl-provider-legacy │ CVE-2026-107494 │          │        │                             │                                  │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│                         │                 │          │        │                             │                                  │ queueing                                                     │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│                         ├─────────────────┤          │        │                             │                                  ├──────────────────────────────────────────────────────────────┤
+│                         │ CVE-2026-124709 │          │        │                             │                                  │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│                         │                 │          │        │                             │                                  │ stream handling...                                           │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├─────────────────────────┼─────────────────┤          │        ├─────────────────────────────┼──────────────────────────────────┼──────────────────────────────────────────────────────────────┤
+│ zlib1g                  │ CVE-2026-85091  │          │        │ 1:1.3.dfsg+really1.3.1-1+b1 │ 1:1.3.dfsg+really1.3.1-1+deb13u1 │ zlib: zlib: Heap buffer overflow in gz_vacate() allows       │
+│                         │                 │          │        │                             │                                  │ arbitrary code execution                                     │
+│                         │                 │          │        │                             │                                  │ https://avd.aquasec.com/nvd/cve-2026-85091                   │
+└─────────────────────────┴─────────────────┴──────────┴────────┴─────────────────────────────┴──────────────────────────────────┴──────────────────────────────────────────────────────────────┘
+
+=== TRIVY IMAGE : vidp-edge-rapl-exporter:latest ===
+
+Report Summary
+
+┌──────────────────────────────────────────────────────────────────────────────────┬────────────┬─────────────────┬─────────┐
+│                                      Target                                      │    Type    │ Vulnerabilities │ Secrets │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ vidp-edge-rapl-exporter:latest (alpine 3.24.4)                                   │   alpine   │       23        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/pip-25.0.1.dist-info/METADATA             │ python-pkg │        0        │    -    │
+├──────────────────────────────────────────────────────────────────────────────────┼────────────┼─────────────────┼─────────┤
+│ usr/local/lib/python3.12/site-packages/prometheus_client-0.21.1.dist-info/METAD- │ python-pkg │        0        │    -    │
+│ ATA                                                                              │            │                 │         │
+└──────────────────────────────────────────────────────────────────────────────────┴────────────┴─────────────────┴─────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+vidp-edge-rapl-exporter:latest (alpine 3.24.4)
+==============================================
+Total: 23 (HIGH: 23, CRITICAL: 0)
+
+┌───────────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬──────────────────────────────────────────────────────────────┐
+│    Library    │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                            Title                             │
+├───────────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ busybox       │ CVE-2026-140044 │ HIGH     │ fixed  │ 1.37.0-r31        │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured    │
+│               │                 │          │        │                   │               │ HTTP daemon document root                                    │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044                  │
+├───────────────┤                 │          │        │                   │               │                                                              │
+│ busybox-binsh │                 │          │        │                   │               │                                                              │
+│               │                 │          │        │                   │               │                                                              │
+│               │                 │          │        │                   │               │                                                              │
+├───────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ krb5-libs     │ CVE-2026-107364 │          │        │ 1.22.2-r1         │ 1.22.3-r0     │ krb5: Unauthenticated KDC DoS based on ASN.1 decoder read    │
+│               │                 │          │        │                   │               │ overrun                                                      │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107364                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112315 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory leak DoS in    │
+│               │                 │          │        │                   │               │ RPCSEC_GSS buffer decode...                                  │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112315                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112316 │          │        │                   │               │ krb5: MIT krb5 kadmind authenticated memory leak DoS in      │
+│               │                 │          │        │                   │               │ xdr_krb5_tl_data() decode failure...                         │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112316                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112317 │          │        │                   │               │ krb5: MIT krb5 KDC unauthenticated memory leak DoS in KDB    │
+│               │                 │          │        │                   │               │ keytab key...                                                │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112317                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112318 │          │        │                   │               │ krb5: MIT krb5 kadmind authenticated DoS exploiting          │
+│               │                 │          │        │                   │               │ dereference of null policy name...                           │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112318                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112319 │          │        │                   │               │ krb5: MIT krb5 kadmind authenticated memory exhaustion DoS   │
+│               │                 │          │        │                   │               │ via unbounded RPC XDR...                                     │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112319                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112320 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory leak DoS via   │
+│               │                 │          │        │                   │               │ GSS-RPC auth flavor...                                       │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112320                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112321 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory leak DoS via   │
+│               │                 │          │        │                   │               │ AUTH_GSSAPI_INIT error paths...                              │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112321                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112322 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated CPU DoS via           │
+│               │                 │          │        │                   │               │ AUTH_GSSAPI client states cleanup...                         │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112322                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-112323 │          │        │                   │               │ krb5: MIT krb5 kadmind unauthenticated memory exhaustion via │
+│               │                 │          │        │                   │               │ failed AUTH_GSSAPI_INIT requests                             │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-112323                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-118380 │          │        │                   │               │ krb5: kadmind: request alteration and protected information  │
+│               │                 │          │        │                   │               │ disclosure                                                   │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-118380                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-119079 │          │        │                   │               │ krb5: MIT krb5 KDC unauthenticated CPU DoS via quadratic     │
+│               │                 │          │        │                   │               │ ASN.1 SEQUENCE OF...                                         │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-119079                  │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-40355  │          │        │                   │               │ krb5: MIT Kerberos 5: Denial of Service via NULL pointer     │
+│               │                 │          │        │                   │               │ dereference in...                                            │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-40355                   │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-40356  │          │        │                   │               │ krb5: MIT Kerberos 5 (krb5): Denial of Service via integer   │
+│               │                 │          │        │                   │               │ underflow and...                                             │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-40356                   │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-71199  │          │        │                   │               │ krb5: Alteration of authentication indicators in CAMMAC      │
+│               │                 │          │        │                   │               │ container                                                    │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-71199                   │
+│               ├─────────────────┤          │        │                   │               ├──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-71200  │          │        │                   │               │ krb5: Unauthenticated KDC NULL pointer dereference KDC DoS   │
+│               │                 │          │        │                   │               │ via crafted PKINIT pre-auth...                               │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-71200                   │
+├───────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ libcrypto3    │ CVE-2026-107494 │          │        │ 3.5.9-r0          │ 3.5.10-r0     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│               │                 │          │        │                   │               │ queueing                                                     │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│               ├─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-124709 │          │        │                   │ 3.5.9-r2      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│               │                 │          │        │                   │               │ stream handling...                                           │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├───────────────┼─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│ libssl3       │ CVE-2026-107494 │          │        │                   │ 3.5.10-r0     │ openssl: OpenSSL: Denial of Service via unbounded QUIC frame │
+│               │                 │          │        │                   │               │ queueing                                                     │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-107494                  │
+│               ├─────────────────┤          │        │                   ├───────────────┼──────────────────────────────────────────────────────────────┤
+│               │ CVE-2026-124709 │          │        │                   │ 3.5.9-r2      │ openssl: openssl: Denial of Service via memory leak in QUIC  │
+│               │                 │          │        │                   │               │ stream handling...                                           │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-124709                  │
+├───────────────┼─────────────────┤          │        ├───────────────────┼───────────────┼──────────────────────────────────────────────────────────────┤
+│ ssl_client    │ CVE-2026-140044 │          │        │ 1.37.0-r31        │ 1.37.0-r32    │ busybox: BusyBox: Information disclosure via unconfigured    │
+│               │                 │          │        │                   │               │ HTTP daemon document root                                    │
+│               │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-140044                  │
+└───────────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴──────────────────────────────────────────────────────────────┘
