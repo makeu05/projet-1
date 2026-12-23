@@ -56,7 +56,7 @@ def process_task(task_file: Path):
         frames_dir.mkdir(exist_ok=True)
         tmp_wav = out_wav.with_name(out_wav.name + ".tmp")
         subprocess.run(
-            ["ffmpeg", "-y", "-i", str(vpath), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(tmp_wav)],
+            ["ffmpeg", "-y", "-i", str(vpath), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", "-f", "wav", str(tmp_wav)],
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         if tmp_wav.exists():

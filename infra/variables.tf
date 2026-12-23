@@ -62,3 +62,9 @@ variable "s3_retention_days" {
   type        = number
   default     = 7
 }
+
+variable "allowed_web_cidr" {
+  description = "CIDR autorise sur 80 et 443 (vide : meme CIDR que SSH)"
+  type        = string
+  default     = ""
+}

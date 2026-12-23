@@ -162,6 +162,20 @@
         content: |
           {{ ansible_user }} ALL=(root) NOPASSWD: /usr/sbin/nft -j list counter inet vidp wan_cloud, /usr/sbin/nft reset counter inet vidp wan_cloud
 
+    - name: Copier le certificat du Cloud (HTTPS)
+      ansible.builtin.copy:
+        src: "{{ cloud_ca_src }}"
+        dest: /opt/vidp-edge/cloud-ca.pem
+        mode: "0644"
+      when: cloud_scheme | default('http') == 'https'
+
+    - name: Creer un certificat vide en HTTP local
+      ansible.builtin.copy:
+        content: ""
+        dest: /opt/vidp-edge/cloud-ca.pem
+        mode: "0644"
+      when: cloud_scheme | default('http') != 'https'
+
     - name: Ecrire le fichier .env Edge (droits 0600, jeton depuis Ansible Vault)
       ansible.builtin.copy:
         dest: /opt/vidp-edge/.env
@@ -172,6 +186,7 @@
           PIPELINE_MODE={{ pipeline_mode }}
           EDGE_NODE_TOKEN={{ edge_node_token }}
           CLOUD_API_URL={{ cloud_api_url }}
+          CLOUD_CA_CERT={{ '/certs/cloud-ca.pem' if cloud_scheme | default('http') == 'https' else '' }}
           NODE_ID={{ node_id }}
           SELECTIVE_TRANSFER={{ selective_transfer }}
 
@@ -268,6 +283,7 @@
                 - .env
               volumes:
                 - ./src/buffer-sender/sender.py:/app/sender.py:ro
+                - ./cloud-ca.pem:/certs/cloud-ca.pem:ro
                 - ./data/buffer:/data/buffer
                 - ./data/policy:/data/policy
                 - edge_tmpfs:/data/processed
