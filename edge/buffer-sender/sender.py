@@ -235,17 +235,28 @@ def enforce_disk_budget():
     if total_b <= limit_b:
         return
     rows = conn.execute(
-        "SELECT segment_id, video_path FROM queue WHERE media_status='PENDING' ORDER BY created_at ASC"
+        "SELECT segment_id, video_path, payload_json, meta_status FROM queue WHERE media_status='PENDING' ORDER BY created_at ASC"
     ).fetchall()
-    for seg_id, vpath in rows:
+    for seg_id, vpath, pjson, meta_st in rows:
         if total_b <= limit_b:
             break
+        sz = Path(vpath).stat().st_size if (vpath and Path(vpath).exists()) else 0
+        new_pjson = pjson
+        if meta_st == "PENDING":
+            obj = json.loads(pjson)
+            obj["video_sent"] = False
+            obj["expect_media"] = False
+            if obj.get("analysis") == "ok":
+                obj["analysis"] = "media_shed"
+            new_pjson = json.dumps(obj)
+        conn.execute(
+            "UPDATE queue SET media_status='SHED', video_path='', payload_json=? WHERE segment_id=?",
+            (new_pjson, seg_id),
+        )
+        conn.commit()
         if vpath and Path(vpath).exists():
-            sz = Path(vpath).stat().st_size
             Path(vpath).unlink(missing_ok=True)
             total_b -= sz
-        conn.execute("UPDATE queue SET media_status='SHED', video_path='' WHERE segment_id=?", (seg_id,))
-        conn.commit()
         SHED_COUNTER.inc()
         print(f"[sender] Disque plein : delestage clip {seg_id} (SHED, metadonnees conservees)", flush=True)
 
