@@ -6,6 +6,7 @@ os.environ.setdefault("HF_HUB_OFFLINE", "1")
 from faster_whisper import WhisperModel
 
 PROCESSED = Path("/data/processed")
+VAD_FILTER = os.getenv("VAD_FILTER", "true").lower() == "true"
 PROCESSED.mkdir(parents=True, exist_ok=True)
 
 print("[lang-sub] Chargement modele faster-whisper tiny int8 (1 thread)...", flush=True)
@@ -47,7 +48,7 @@ def process_audio(split_file: Path):
     segments, info = model.transcribe(
         wav_path,
         beam_size=2,
-        vad_filter=True,
+        vad_filter=VAD_FILTER,
         condition_on_previous_text=False,
     )
     segs = list(segments)
@@ -67,6 +68,8 @@ def process_audio(split_file: Path):
         "has_speech": has_speech,
         "subtitles_vtt": "\n".join(vtt_lines) if has_speech else "",
     }
+    if not split_file.exists():
+        return
     atomic_write_text(out_file, json.dumps(res))
     print(f"[lang-sub] {seg_id} -> speech={has_speech} lang={res['language']}", flush=True)
 

@@ -35,6 +35,7 @@ BATCH_MAX_SIZE = int(os.getenv("BATCH_MAX_SIZE", "5"))
 BATCH_MAX_WAIT_S = float(os.getenv("BATCH_MAX_WAIT_S", "4.0"))
 MAX_BUFFER_MB = float(os.getenv("MAX_BUFFER_MB", "500.0"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "20"))
+ANALYSIS_TIMEOUT_S = float(os.getenv("ANALYSIS_TIMEOUT_S", "45.0"))
 CONF_THRES = float(os.getenv("CONF_THRES", "0.50"))
 
 LOW_MBPS, HIGH_MBPS = 6.0, 9.0
@@ -295,7 +296,7 @@ def ingest_ready_files():
 
         complete = lang_f.exists() and anim_f.exists()
         age = time.time() - split_f.stat().st_mtime
-        if not complete and age < 45:
+        if not complete and age < ANALYSIS_TIMEOUT_S:
             continue
 
         lang_res = json.loads(lang_f.read_text()) if lang_f.exists() else {}

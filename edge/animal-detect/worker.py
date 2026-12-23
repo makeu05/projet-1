@@ -17,6 +17,7 @@ ANIMAL_CLASSES = {
 }
 CONF_THRES = float(os.getenv("CONF_THRES", "0.50"))
 DEFAULT_MOTION_THRES = 2.0
+MOTION_THRES_OVERRIDE = os.getenv("MOTION_THRES", "")
 
 print("[animal] Chargement YOLOv8n ONNX (1 thread)...", flush=True)
 sess_opts = ort.SessionOptions()
@@ -34,6 +35,8 @@ def atomic_write_text(dest: Path, text: str):
 
 
 def get_motion_thres() -> float:
+    if MOTION_THRES_OVERRIDE != "":
+        return max(0.0, min(50.0, float(MOTION_THRES_OVERRIDE)))
     if MOTION_FILE.exists():
         try:
             return max(0.0, min(50.0, float(MOTION_FILE.read_text().strip())))
@@ -111,6 +114,8 @@ def process_frames(split_file: Path):
                 best_animals[label] = conf
 
     animals_list = [{"label": k, "confidence": v} for k, v in best_animals.items()]
+    if not split_file.exists():
+        return
     atomic_write_text(out_file, json.dumps({"animals_detected": animals_list, "frames_scanned": scanned, "frames_skipped": skipped}))
     print(f"[animal] {seg_id} -> {animals_list} (scan={scanned}, skip={skipped})", flush=True)
 

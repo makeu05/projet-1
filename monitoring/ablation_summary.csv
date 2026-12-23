@@ -1,0 +1,4 @@
+case,height,motion_thres,vad_filter,segments,timeouts,frames_scanned,frames_skipped,skip_pct,p50_ms,p95_ms,max_ms,nft_wan_mb,nft_wan_pkts,idle_watts,host_rapl_raw_j,host_rapl_net_j,duration_s,compared_segs,animal_match_pct,speech_match_pct,lang_match_pct
+A_480p_full,480p,0.0,False,10,0,100,0,0.0,53201.0,81371.2,82575.0,2.325,249,10.56,4424.5,3119.1,123.6,10,100.0,100.0,100.0
+B_480p_frugal,480p,2.0,True,10,0,70,30,30.0,29872.5,42161.5,43359.0,2.304,237,10.56,1556.4,723.8,78.8,10,100.0,90.0,90.0
+C_360p_frugal,360p,2.0,True,10,0,70,30,30.0,21904.5,34560.8,35769.0,1.747,230,10.56,1472.3,829.3,60.9,10,100.0,90.0,90.0
