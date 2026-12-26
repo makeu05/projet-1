@@ -242,7 +242,25 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
     offload_audio_cnt = sum(1 for it in items if it.get("payload_type") == "OFFLOAD_AUDIO")
     lost = max(0, emitted - visible - shed)
 
-    e2e_lats = sorted([float(i.get("e2e_latency_ms", 0)) for i in items])
+    e2e_lats = sorted([
+        float(i.get("event_to_cloud_latency_ms", i.get("e2e_latency_ms", 0)))
+        for i in items
+    ])
+
+    edge_processing_lats = sorted([
+        float(i["edge_done_ts_ms"]) - float(i["event_ts_ms"])
+        for i in items
+        if i.get("edge_done_ts_ms") is not None
+        and i.get("event_ts_ms") is not None
+        and float(i["edge_done_ts_ms"]) >= float(i["event_ts_ms"])
+    ])
+
+    edge_lats = sorted([
+        float(i["edge_to_cloud_latency_ms"])
+        for i in items
+        if i.get("edge_to_cloud_latency_ms") is not None
+    ])
+
     fs_lats = sorted([
         max(0.0, float(i.get("cloud_first_seen_ts_ms", i.get("cloud_visible_ts_ms", 0))) - float(i.get("event_ts_ms", 0)))
         for i in items
@@ -278,6 +296,16 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         "p50_ms": percentile(e2e_lats, 0.50),
         "p95_ms": percentile(e2e_lats, 0.95),
         "max_ms": round(max(e2e_lats) if e2e_lats else 0.0, 1),
+
+        # Mesure complémentaire, traitement Edge terminé vers Cloud.
+        "edge_to_cloud_p50_ms": percentile(edge_lats, 0.50),
+        "edge_to_cloud_p95_ms": percentile(edge_lats, 0.95),
+        "edge_to_cloud_max_ms": round(max(edge_lats) if edge_lats else 0.0, 1),
+        "edge_to_cloud_samples": len(edge_lats),
+        "edge_processing_p50_ms": percentile(edge_processing_lats, 0.50),
+        "edge_processing_p95_ms": percentile(edge_processing_lats, 0.95),
+        "edge_processing_max_ms": round(max(edge_processing_lats) if edge_processing_lats else 0.0, 1),
+        "edge_processing_samples": len(edge_processing_lats),
         "nft_wan_mb": round(nft_mb, 3),
         "nft_wan_pkts": nft_pkts,
         "app_sent_mb": round(app_sent_mb, 3),
@@ -314,6 +342,7 @@ base_scenarios = [
     ("03_edge_first_free", "edge-first", 0, 0, 0, 0),
     ("04_adaptive_free", "adaptive-hybrid", 0, 0, 0, 0),
     ("05_adaptive_5mbit_0pct", "adaptive-hybrid", 5, 20, 0, 0),
+    ("08_edge_first_5mbit", "edge-first", 5, 20, 0, 0),
     ("06_adaptive_5mbit_1pct", "adaptive-hybrid", 5, 100, 1, 0),
     ("07_wan_cut_2min", "adaptive-hybrid", 0, 0, 0, 120),
 ]
@@ -335,6 +364,16 @@ try:
             summaries.append(summ)
             for it in items:
                 fs_ms = max(0, int(it.get("cloud_first_seen_ts_ms", it.get("cloud_visible_ts_ms", 0))) - int(it.get("event_ts_ms", 0)))
+                event_ts = it.get("event_ts_ms")
+                edge_done_ts = it.get("edge_done_ts_ms")
+                cloud_received_ts = it.get("cloud_received_ts_ms")
+
+                edge_processing_ms = None
+                if event_ts is not None and edge_done_ts is not None:
+                    delta = float(edge_done_ts) - float(event_ts)
+                    if delta >= 0:
+                        edge_processing_ms = round(delta, 1)
+
                 raw_rows.append({
                     "run_id": rep,
                     "scenario": sname,
@@ -344,10 +383,22 @@ try:
                     "payload_type": it.get("payload_type"),
                     "resolution": it.get("resolution"),
                     "analysis": it.get("analysis"),
+                    "event_ts_ms": event_ts,
+                    "edge_done_ts_ms": edge_done_ts,
+                    "cloud_received_ts_ms": cloud_received_ts,
                     "first_seen_latency_ms": fs_ms,
+                    "event_to_cloud_latency_ms": it.get(
+                        "event_to_cloud_latency_ms",
+                        it.get("e2e_latency_ms")
+                    ),
+                    "edge_processing_latency_ms": edge_processing_ms,
+                    "edge_to_cloud_latency_ms": it.get("edge_to_cloud_latency_ms"),
                     "e2e_latency_ms": it.get("e2e_latency_ms"),
                     "language": it.get("language"),
-                    "animals": ",".join(a.get("label", "") for a in it.get("animals_detected", [])),
+                    "animals": ",".join(
+                        a.get("label", "")
+                        for a in it.get("animals_detected", [])
+                    ),
                     "video_sent": it.get("video_sent"),
                 })
 finally:

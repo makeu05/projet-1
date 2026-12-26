@@ -304,8 +304,20 @@ async def ingest_segment(
             init_status = "COMPLETED"
             init_media_status = "COMPLETED" if video is not None else "NONE"
 
+        # Horodatage de reception Cloud, avant les traitements de stockage.
+        received_ms = now_ms
+
+        event_to_cloud_ms = max(0, received_ms - event_ts_ms)
+
+        edge_done_ts_ms = validated.edge_done_ts_ms
+        edge_to_cloud_ms = (
+            max(0, received_ms - edge_done_ts_ms)
+            if edge_done_ts_ms is not None
+            else None
+        )
+
         first_seen_ms = int(time.time() * 1000)
-        latency_ms = max(0, first_seen_ms - event_ts_ms)
+
         item = {
             **meta,
             "status": init_status,
@@ -313,10 +325,16 @@ async def ingest_segment(
             "s3_video_key": video_key,
             "s3_thumb_key": thumb_key,
             "s3_subtitles_key": sub_key,
-            "cloud_received_ts_ms": first_seen_ms,
+
+            "cloud_received_ts_ms": received_ms,
             "cloud_first_seen_ts_ms": first_seen_ms,
             "cloud_visible_ts_ms": first_seen_ms,
-            "e2e_latency_ms": latency_ms,
+
+            "event_to_cloud_latency_ms": event_to_cloud_ms,
+            "edge_to_cloud_latency_ms": edge_to_cloud_ms,
+
+            # Compatibilite avec les anciens consommateurs.
+            "e2e_latency_ms": event_to_cloud_ms,
         }
         table.put_item(Item=item, ConditionExpression="attribute_not_exists(segment_id)")
 
@@ -368,8 +386,8 @@ async def ingest_segment(
 
     SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
     if init_status == "COMPLETED":
-        E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
-    return {"status": "stored_meta" if init_status == "PROCESSING" else "stored", "segment_id": segment_id, "e2e_latency_ms": latency_ms}
+        E2E_LATENCY.labels(mode=mode).observe(event_to_cloud_ms / 1000.0)
+    return {"status": "stored_meta" if init_status == "PROCESSING" else "stored", "segment_id": segment_id, "e2e_latency_ms": event_to_cloud_ms}
 
 
 @app.post("/api/segments/{segment_id}/media")
@@ -445,12 +463,31 @@ def ingest_telemetry_batch(
         if item_model.node_id != first_node:
             raise HTTPException(status_code=403, detail="Mixed node_id in single batch")
 
-    now_ms = int(time.time() * 1000)
     stored, duplicates, conflicts = 0, 0, 0
     for validated in batch.items:
         seg_id = validated.segment_id
-        event_ts_ms = validated.event_ts_ms if validated.event_ts_ms is not None else now_ms
-        latency_ms = max(0, now_ms - event_ts_ms)
+
+        # Horodatage individuel de réception Cloud.
+        received_ms = int(time.time() * 1000)
+
+        event_ts_ms = (
+            validated.event_ts_ms
+            if validated.event_ts_ms is not None
+            else received_ms
+        )
+
+        # Temps total entre l'événement et sa réception Cloud.
+        event_to_cloud_ms = max(0, received_ms - event_ts_ms)
+
+        # Temps entre la fin du traitement Edge et la réception Cloud.
+        edge_done_ts_ms = validated.edge_done_ts_ms
+
+        edge_to_cloud_ms = (
+            max(0, received_ms - edge_done_ts_ms)
+            if edge_done_ts_ms is not None
+            else None
+        )
+
         mode = validated.mode
         resolution = validated.resolution
         meta = to_ddb_map(validated)
@@ -463,16 +500,22 @@ def ingest_telemetry_batch(
             "s3_video_key": "",
             "s3_thumb_key": "",
             "s3_subtitles_key": "",
-            "cloud_received_ts_ms": now_ms,
-            "cloud_first_seen_ts_ms": now_ms,
-            "cloud_visible_ts_ms": now_ms,
-            "e2e_latency_ms": latency_ms,
+            "cloud_received_ts_ms": received_ms,
+            "cloud_first_seen_ts_ms": received_ms,
+            "cloud_visible_ts_ms": received_ms,
+
+            # Mesures distinctes.
+            "event_to_cloud_latency_ms": event_to_cloud_ms,
+            "edge_to_cloud_latency_ms": edge_to_cloud_ms,
+
+            # Compatibilité avec les anciens consommateurs.
+            "e2e_latency_ms": event_to_cloud_ms,
         }
         try:
             table.put_item(Item=item, ConditionExpression="attribute_not_exists(segment_id)")
             stored += 1
             SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
-            E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
+            E2E_LATENCY.labels(mode=mode).observe(event_to_cloud_ms / 1000.0)
         except ClientError as e:
             if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
                 existing = ddb_get_consistent(seg_id)
