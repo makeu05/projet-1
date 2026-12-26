@@ -1,7 +1,7 @@
 edge_ip: "192.168.122.32"
 cloud_ip: "192.168.122.1"
 cloud_port: 8082
-cloud_api_url: "http://{{ cloud_ip }}:{{ cloud_port }}/api/segments"
+cloud_api_url: "{{ cloud_scheme | default('http') }}://{{ cloud_ip }}:{{ cloud_port }}/api/segments"
 node_id: "edge-vm-01"
 pipeline_mode: "adaptive-hybrid"
 selective_transfer: "true"

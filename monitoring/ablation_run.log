@@ -1,0 +1,28 @@
+[ablation] Suite : [('animals_speech', 'sample_dog_fr.mp4'), ('animals_only', '9HKrrfgTN5k.mp4'), ('speech_only', '2UqIJlVQE7o.mp4'), ('calm_empty', 'calm_forest_sim.mp4')]
+[ablation] idle_p20=10.56 W
+
+=== ABLATION : A_480p_full (height=480p, motion=0.0, vad=False) ===
+[ablation] {'case': 'A_480p_full', 'height': '480p', 'motion_thres': '0.0', 'vad_filter': False, 'segments': 10, 'timeouts': 0, 'frames_scanned': 100, 'frames_skipped': 0, 'skip_pct': 0.0, 'p50_ms': 53201.0, 'p95_ms': 81371.2, 'max_ms': 82575.0, 'nft_wan_mb': 2.325, 'nft_wan_pkts': 249, 'idle_watts': 10.56, 'host_rapl_raw_j': 4424.5, 'host_rapl_net_j': 3119.1, 'duration_s': 123.6}
+
+=== ABLATION : B_480p_frugal (height=480p, motion=2.0, vad=True) ===
+[ablation] {'case': 'B_480p_frugal', 'height': '480p', 'motion_thres': '2.0', 'vad_filter': True, 'segments': 10, 'timeouts': 0, 'frames_scanned': 70, 'frames_skipped': 30, 'skip_pct': 30.0, 'p50_ms': 29872.5, 'p95_ms': 42161.5, 'max_ms': 43359.0, 'nft_wan_mb': 2.304, 'nft_wan_pkts': 237, 'idle_watts': 10.56, 'host_rapl_raw_j': 1556.4, 'host_rapl_net_j': 723.8, 'duration_s': 78.8}
+
+=== ABLATION : C_360p_frugal (height=360p, motion=2.0, vad=True) ===
+[ablation] {'case': 'C_360p_frugal', 'height': '360p', 'motion_thres': '2.0', 'vad_filter': True, 'segments': 10, 'timeouts': 0, 'frames_scanned': 70, 'frames_skipped': 30, 'skip_pct': 30.0, 'p50_ms': 21904.5, 'p95_ms': 34560.8, 'max_ms': 35769.0, 'nft_wan_mb': 1.747, 'nft_wan_pkts': 230, 'idle_watts': 10.56, 'host_rapl_raw_j': 1472.3, 'host_rapl_net_j': 829.3, 'duration_s': 60.9}
+
+=== BILAN ABLATION QUALITE & ENERGIE (monitoring/ablation_summary.csv) ===
+{'case': 'A_480p_full', 'height': '480p', 'motion_thres': '0.0', 'vad_filter': False, 'segments': 10, 'timeouts': 0, 'frames_scanned': 100, 'frames_skipped': 0, 'skip_pct': 0.0, 'p50_ms': 53201.0, 'p95_ms': 81371.2, 'max_ms': 82575.0, 'nft_wan_mb': 2.325, 'nft_wan_pkts': 249, 'idle_watts': 10.56, 'host_rapl_raw_j': 4424.5, 'host_rapl_net_j': 3119.1, 'duration_s': 123.6, 'compared_segs': 10, 'animal_match_pct': 100.0, 'speech_match_pct': 100.0, 'lang_match_pct': 100.0}
+{'case': 'B_480p_frugal', 'height': '480p', 'motion_thres': '2.0', 'vad_filter': True, 'segments': 10, 'timeouts': 0, 'frames_scanned': 70, 'frames_skipped': 30, 'skip_pct': 30.0, 'p50_ms': 29872.5, 'p95_ms': 42161.5, 'max_ms': 43359.0, 'nft_wan_mb': 2.304, 'nft_wan_pkts': 237, 'idle_watts': 10.56, 'host_rapl_raw_j': 1556.4, 'host_rapl_net_j': 723.8, 'duration_s': 78.8, 'compared_segs': 10, 'animal_match_pct': 100.0, 'speech_match_pct': 90.0, 'lang_match_pct': 90.0}
+{'case': 'C_360p_frugal', 'height': '360p', 'motion_thres': '2.0', 'vad_filter': True, 'segments': 10, 'timeouts': 0, 'frames_scanned': 70, 'frames_skipped': 30, 'skip_pct': 30.0, 'p50_ms': 21904.5, 'p95_ms': 34560.8, 'max_ms': 35769.0, 'nft_wan_mb': 1.747, 'nft_wan_pkts': 230, 'idle_watts': 10.56, 'host_rapl_raw_j': 1472.3, 'host_rapl_net_j': 829.3, 'duration_s': 60.9, 'compared_segs': 10, 'animal_match_pct': 100.0, 'speech_match_pct': 90.0, 'lang_match_pct': 90.0}
+
+=== DETAILS PAR SEGMENT ===
+- 2UqIJlVQE7o.mp4#000 -> A_480p_full:anim=[],sp=True,lg=fr | B_480p_frugal:anim=[],sp=True,lg=fr | C_360p_frugal:anim=[],sp=True,lg=fr
+- 2UqIJlVQE7o.mp4#001 -> A_480p_full:anim=[],sp=True,lg=fr | B_480p_frugal:anim=[],sp=True,lg=fr | C_360p_frugal:anim=[],sp=True,lg=fr
+- 2UqIJlVQE7o.mp4#002 -> A_480p_full:anim=[],sp=True,lg=fr | B_480p_frugal:anim=[],sp=True,lg=fr | C_360p_frugal:anim=[],sp=True,lg=fr
+- 9HKrrfgTN5k.mp4#000 -> A_480p_full:anim=['dog', 'horse'],sp=False,lg= | B_480p_frugal:anim=['dog', 'horse'],sp=False,lg= | C_360p_frugal:anim=['dog', 'horse'],sp=False,lg=
+- calm_forest_sim.mp4#000 -> A_480p_full:anim=[],sp=True,lg=en | B_480p_frugal:anim=[],sp=False,lg= | C_360p_frugal:anim=[],sp=False,lg=
+- calm_forest_sim.mp4#001 -> A_480p_full:anim=[],sp=False,lg= | B_480p_frugal:anim=[],sp=False,lg= | C_360p_frugal:anim=[],sp=False,lg=
+- sample_dog_fr.mp4#000 -> A_480p_full:anim=['dog'],sp=True,lg=fr | B_480p_frugal:anim=['dog'],sp=True,lg=fr | C_360p_frugal:anim=['dog'],sp=True,lg=fr
+- sample_dog_fr.mp4#001 -> A_480p_full:anim=[],sp=True,lg=fr | B_480p_frugal:anim=[],sp=True,lg=fr | C_360p_frugal:anim=[],sp=True,lg=fr
+- sample_dog_fr.mp4#002 -> A_480p_full:anim=[],sp=True,lg=fr | B_480p_frugal:anim=[],sp=True,lg=fr | C_360p_frugal:anim=[],sp=True,lg=fr
+- sample_dog_fr.mp4#003 -> A_480p_full:anim=[],sp=True,lg=fr | B_480p_frugal:anim=[],sp=True,lg=fr | C_360p_frugal:anim=[],sp=True,lg=fr

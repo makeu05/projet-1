@@ -184,7 +184,7 @@ resource "aws_security_group" "cloud_sg" {
     from_port   = 80
     to_port     = 80
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.allowed_web_cidr != "" ? var.allowed_web_cidr : var.allowed_ssh_cidr]
   }
 
   ingress {
@@ -192,7 +192,7 @@ resource "aws_security_group" "cloud_sg" {
     from_port   = 443
     to_port     = 443
     protocol    = "tcp"
-    cidr_blocks = ["0.0.0.0/0"]
+    cidr_blocks = [var.allowed_web_cidr != "" ? var.allowed_web_cidr : var.allowed_ssh_cidr]
   }
 
   egress {
@@ -235,6 +235,7 @@ resource "aws_instance" "cloud_vm" {
   metadata_options {
     http_endpoint = "enabled"
     http_tokens   = "required" # IMDSv2 strict
+    http_put_response_hop_limit = 2          # requis depuis un conteneur
   }
 
   root_block_device {

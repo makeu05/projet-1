@@ -1,0 +1,281 @@
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=100ms, loss=1%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+Running timer as unit: vidp-wan-restore.timer
+Will run service as unit: vidp-wan-restore.service
+[WAN] COUPURE ACTIVE vers 192.168.122.1:8082 pendant 120s (filet systemd-run arme a 130s)...
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+Running timer as unit: vidp-wan-restore.timer
+Will run service as unit: vidp-wan-restore.service
+[WAN] COUPURE ACTIVE vers 192.168.122.1:8082 pendant 120s (filet systemd-run arme a 130s)...
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=100ms, loss=1%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=100ms, loss=1%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+Running timer as unit: vidp-wan-restore.timer
+Will run service as unit: vidp-wan-restore.service
+[WAN] COUPURE ACTIVE vers 192.168.122.1:8082 pendant 120s (filet systemd-run arme a 130s)...
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+Running timer as unit: vidp-wan-restore.timer
+Will run service as unit: vidp-wan-restore.service
+[WAN] COUPURE ACTIVE vers 192.168.122.1:8082 pendant 120s (filet systemd-run arme a 130s)...
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=100ms, loss=1%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+find: /data/processed/338a36e7da1c94bd-adaptive-hybrid-v1-003.mp4: No such file or directory
+find: /data/processed/338a36e7da1c94bd-adaptive-hybrid-v1-003.thumb.jpg: No such file or directory
+find: /data/processed/338a36e7da1c94bd-adaptive-hybrid-v1-003.wav: No such file or directory
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+Running timer as unit: vidp-wan-restore.timer
+Will run service as unit: vidp-wan-restore.service
+[WAN] COUPURE ACTIVE vers 192.168.122.1:8082 pendant 120s (filet systemd-run arme a 130s)...
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=100ms, loss=1%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[tc] enp1s0 bride a 5 Mbit/s (delay=20ms, loss=0%) vers 192.168.122.1:8082
+[tc] Bridage supprime sur enp1s0
+[tc] Bridage supprime sur enp1s0
+[WAN] Connexion vers 192.168.122.1:8082 retablie !
+[bench] Suite retenue : [('animals_speech', 'sample_dog_fr.mp4'), ('animals_only', '9HKrrfgTN5k.mp4'), ('speech_only', '2UqIJlVQE7o.mp4'), ('calm_empty', 'calm_forest_sim.mp4')]
+[bench] Mesure puissance idle RAPL hote (10x2.0s, p20)...
+[bench] Echantillons idle (W): [3.73, 5.24, 5.8, 5.99, 8.21, 12.63, 14.05, 15.73, 15.94, 22.93] -> idle_p20=5.80 W
+[bench] Puissance idle RAPL hote : 5.80 W
+
+=== SERIE 1/5 (ordre aleatoire) ===
+
+=== RUN 1 | 04_adaptive_free (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '04_adaptive_free', 'mode': 'adaptive-hybrid', 'resolutions': '480p', 'emitted': 10, 'visible': 10, 'clips_sent': 9, 'telemetry_only': 1, 'offload_audio': 4, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 24178.0, 'first_seen_p95_ms': 38363.4, 'p50_ms': 25398.5, 'p95_ms': 40450.7, 'max_ms': 41267.0, 'nft_wan_mb': 3.261, 'nft_wan_pkts': 298, 'app_sent_mb': 3.234, 'app_saved_mb': 6.5, 'max_backlog': 4, 'recovery_s': 0.0, 'peak_wss_mib': 893.3, 'edge_cpu_cores': 0.906, 'cloud_cpu_cores': 0.113, 'idle_watts': 5.8, 'host_rapl_raw_j': 1292.8, 'host_rapl_watts': 17.24, 'host_rapl_net_j': 857.8, 'duration_s': 75.0}
+
+=== RUN 1 | 05_adaptive_5mbit_0pct (mode=adaptive-hybrid, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '05_adaptive_5mbit_0pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 24584.0, 'first_seen_p95_ms': 39806.3, 'p50_ms': 24901.5, 'p95_ms': 41743.6, 'max_ms': 42672.0, 'nft_wan_mb': 2.79, 'nft_wan_pkts': 1122, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 758.6, 'edge_cpu_cores': 0.968, 'cloud_cpu_cores': 0.076, 'idle_watts': 5.8, 'host_rapl_raw_j': 1201.5, 'host_rapl_watts': 16.19, 'host_rapl_net_j': 771.0, 'duration_s': 74.2}
+
+=== RUN 1 | 06_adaptive_5mbit_1pct (mode=adaptive-hybrid, tc=5M/100ms/1%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '06_adaptive_5mbit_1pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 20830.5, 'first_seen_p95_ms': 38733.0, 'p50_ms': 21450.5, 'p95_ms': 40823.1, 'max_ms': 42134.0, 'nft_wan_mb': 2.826, 'nft_wan_pkts': 1141, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 751.6, 'edge_cpu_cores': 1.004, 'cloud_cpu_cores': 0.085, 'idle_watts': 5.8, 'host_rapl_raw_j': 1218.5, 'host_rapl_watts': 18.07, 'host_rapl_net_j': 827.4, 'duration_s': 67.4}
+
+=== RUN 1 | 07_wan_cut_2min (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=120s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '07_wan_cut_2min', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 85335.0, 'first_seen_p95_ms': 117992.8, 'p50_ms': 91521.0, 'p95_ms': 121904.3, 'max_ms': 122587.0, 'nft_wan_mb': 2.766, 'nft_wan_pkts': 271, 'app_sent_mb': 2.742, 'app_saved_mb': 6.517, 'max_backlog': 18, 'recovery_s': 12.1, 'peak_wss_mib': 749.4, 'edge_cpu_cores': 0.515, 'cloud_cpu_cores': 0.029, 'idle_watts': 5.8, 'host_rapl_raw_j': 2390.6, 'host_rapl_watts': 17.96, 'host_rapl_net_j': 1618.4, 'duration_s': 133.1}
+
+=== RUN 1 | 03_edge_first_free (mode=edge-first, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '03_edge_first_free', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 23298.0, 'first_seen_p95_ms': 33635.5, 'p50_ms': 23422.5, 'p95_ms': 33771.0, 'max_ms': 35481.0, 'nft_wan_mb': 1.747, 'nft_wan_pkts': 234, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 770.0, 'edge_cpu_cores': 1.207, 'cloud_cpu_cores': 0.011, 'idle_watts': 5.8, 'host_rapl_raw_j': 2033.8, 'host_rapl_watts': 31.78, 'host_rapl_net_j': 1662.5, 'duration_s': 64.0}
+
+=== RUN 1 | 08_edge_first_5mbit (mode=edge-first, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '08_edge_first_5mbit', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 23864.0, 'first_seen_p95_ms': 35886.1, 'p50_ms': 24166.0, 'p95_ms': 36401.8, 'max_ms': 37530.0, 'nft_wan_mb': 1.772, 'nft_wan_pkts': 749, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 768.5, 'edge_cpu_cores': 1.344, 'cloud_cpu_cores': 0.012, 'idle_watts': 5.8, 'host_rapl_raw_j': 1924.3, 'host_rapl_watts': 30.63, 'host_rapl_net_j': 1559.9, 'duration_s': 62.8}
+
+=== RUN 1 | 01_cloud_only_free (mode=cloud-only, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '01_cloud_only_free', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 1240.0, 'first_seen_p95_ms': 2004.5, 'p50_ms': 12757.0, 'p95_ms': 21081.4, 'max_ms': 22683.0, 'nft_wan_mb': 8.735, 'nft_wan_pkts': 345, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 668.2, 'edge_cpu_cores': 0.225, 'cloud_cpu_cores': 1.189, 'idle_watts': 5.8, 'host_rapl_raw_j': 1585.6, 'host_rapl_watts': 34.56, 'host_rapl_net_j': 1319.5, 'duration_s': 45.9}
+
+=== RUN 1 | 02_cloud_only_5mbit (mode=cloud-only, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 1, 'scenario': '02_cloud_only_5mbit', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 4515.0, 'first_seen_p95_ms': 12325.2, 'p50_ms': 13231.0, 'p95_ms': 20490.4, 'max_ms': 22083.0, 'nft_wan_mb': 8.889, 'nft_wan_pkts': 3446, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 698.0, 'edge_cpu_cores': 0.2, 'cloud_cpu_cores': 1.173, 'idle_watts': 5.8, 'host_rapl_raw_j': 1462.9, 'host_rapl_watts': 32.18, 'host_rapl_net_j': 1199.2, 'duration_s': 45.5}
+
+=== SERIE 2/5 (ordre aleatoire) ===
+
+=== RUN 2 | 04_adaptive_free (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '04_adaptive_free', 'mode': 'adaptive-hybrid', 'resolutions': '480p', 'emitted': 10, 'visible': 10, 'clips_sent': 9, 'telemetry_only': 1, 'offload_audio': 5, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 26207.0, 'first_seen_p95_ms': 42050.2, 'p50_ms': 28710.0, 'p95_ms': 45330.0, 'max_ms': 47094.0, 'nft_wan_mb': 3.623, 'nft_wan_pkts': 315, 'app_sent_mb': 3.578, 'app_saved_mb': 6.5, 'max_backlog': 3, 'recovery_s': 0.0, 'peak_wss_mib': 776.1, 'edge_cpu_cores': 0.999, 'cloud_cpu_cores': 0.177, 'idle_watts': 5.8, 'host_rapl_raw_j': 2343.3, 'host_rapl_watts': 28.96, 'host_rapl_net_j': 1873.8, 'duration_s': 80.9}
+
+=== RUN 2 | 07_wan_cut_2min (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=120s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '07_wan_cut_2min', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 3, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 89883.5, 'first_seen_p95_ms': 118042.7, 'p50_ms': 95547.5, 'p95_ms': 123937.6, 'max_ms': 124956.0, 'nft_wan_mb': 3.003, 'nft_wan_pkts': 281, 'app_sent_mb': 2.978, 'app_saved_mb': 6.517, 'max_backlog': 18, 'recovery_s': 11.5, 'peak_wss_mib': 785.5, 'edge_cpu_cores': 0.541, 'cloud_cpu_cores': 0.027, 'idle_watts': 5.8, 'host_rapl_raw_j': 3394.9, 'host_rapl_watts': 25.62, 'host_rapl_net_j': 2626.2, 'duration_s': 132.5}
+
+=== RUN 2 | 03_edge_first_free (mode=edge-first, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '03_edge_first_free', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 22284.5, 'first_seen_p95_ms': 35166.3, 'p50_ms': 22436.0, 'p95_ms': 35320.6, 'max_ms': 36816.0, 'nft_wan_mb': 1.746, 'nft_wan_pkts': 224, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 752.2, 'edge_cpu_cores': 1.333, 'cloud_cpu_cores': 0.012, 'idle_watts': 5.8, 'host_rapl_raw_j': 1860.2, 'host_rapl_watts': 30.16, 'host_rapl_net_j': 1502.4, 'duration_s': 61.7}
+
+=== RUN 2 | 01_cloud_only_free (mode=cloud-only, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '01_cloud_only_free', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 953.0, 'first_seen_p95_ms': 1460.2, 'p50_ms': 9669.5, 'p95_ms': 16517.5, 'max_ms': 18106.0, 'nft_wan_mb': 8.735, 'nft_wan_pkts': 337, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 655.3, 'edge_cpu_cores': 0.288, 'cloud_cpu_cores': 1.093, 'idle_watts': 5.8, 'host_rapl_raw_j': 1480.7, 'host_rapl_watts': 36.22, 'host_rapl_net_j': 1243.5, 'duration_s': 40.9}
+
+=== RUN 2 | 05_adaptive_5mbit_0pct (mode=adaptive-hybrid, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '05_adaptive_5mbit_0pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 3, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 24563.5, 'first_seen_p95_ms': 39190.4, 'p50_ms': 24884.5, 'p95_ms': 42452.9, 'max_ms': 43609.0, 'nft_wan_mb': 3.031, 'nft_wan_pkts': 1209, 'app_sent_mb': 2.96, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 737.8, 'edge_cpu_cores': 1.139, 'cloud_cpu_cores': 0.178, 'idle_watts': 5.8, 'host_rapl_raw_j': 2195.1, 'host_rapl_watts': 31.72, 'host_rapl_net_j': 1793.6, 'duration_s': 69.2}
+
+=== RUN 2 | 06_adaptive_5mbit_1pct (mode=adaptive-hybrid, tc=5M/100ms/1%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '06_adaptive_5mbit_1pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 25263.5, 'first_seen_p95_ms': 40954.3, 'p50_ms': 26107.0, 'p95_ms': 43872.9, 'max_ms': 45528.0, 'nft_wan_mb': 2.813, 'nft_wan_pkts': 1127, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 824.8, 'edge_cpu_cores': 1.16, 'cloud_cpu_cores': 0.119, 'idle_watts': 5.8, 'host_rapl_raw_j': 2149.8, 'host_rapl_watts': 29.26, 'host_rapl_net_j': 1723.6, 'duration_s': 73.5}
+
+=== RUN 2 | 08_edge_first_5mbit (mode=edge-first, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '08_edge_first_5mbit', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 25044.0, 'first_seen_p95_ms': 35933.2, 'p50_ms': 25880.5, 'p95_ms': 36462.0, 'max_ms': 38037.0, 'nft_wan_mb': 1.772, 'nft_wan_pkts': 748, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 770.0, 'edge_cpu_cores': 1.301, 'cloud_cpu_cores': 0.014, 'idle_watts': 5.8, 'host_rapl_raw_j': 2135.3, 'host_rapl_watts': 32.46, 'host_rapl_net_j': 1753.7, 'duration_s': 65.8}
+
+=== RUN 2 | 02_cloud_only_5mbit (mode=cloud-only, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 2, 'scenario': '02_cloud_only_5mbit', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 4065.5, 'first_seen_p95_ms': 12761.7, 'p50_ms': 13837.0, 'p95_ms': 21407.9, 'max_ms': 22870.0, 'nft_wan_mb': 8.888, 'nft_wan_pkts': 3436, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 667.6, 'edge_cpu_cores': 0.241, 'cloud_cpu_cores': 1.078, 'idle_watts': 5.8, 'host_rapl_raw_j': 1422.8, 'host_rapl_watts': 30.88, 'host_rapl_net_j': 1155.5, 'duration_s': 46.1}
+
+=== SERIE 3/5 (ordre aleatoire) ===
+
+=== RUN 3 | 04_adaptive_free (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '04_adaptive_free', 'mode': 'adaptive-hybrid', 'resolutions': '480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 3, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 29134.0, 'first_seen_p95_ms': 39112.7, 'p50_ms': 29866.5, 'p95_ms': 42032.8, 'max_ms': 43683.0, 'nft_wan_mb': 2.934, 'nft_wan_pkts': 269, 'app_sent_mb': 2.91, 'app_saved_mb': 6.517, 'max_backlog': 4, 'recovery_s': 0.0, 'peak_wss_mib': 748.0, 'edge_cpu_cores': 1.045, 'cloud_cpu_cores': 0.117, 'idle_watts': 5.8, 'host_rapl_raw_j': 2233.4, 'host_rapl_watts': 28.97, 'host_rapl_net_j': 1786.1, 'duration_s': 77.1}
+
+=== RUN 3 | 08_edge_first_5mbit (mode=edge-first, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '08_edge_first_5mbit', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 23978.5, 'first_seen_p95_ms': 35395.2, 'p50_ms': 24302.0, 'p95_ms': 35940.1, 'max_ms': 37552.0, 'nft_wan_mb': 1.772, 'nft_wan_pkts': 749, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 777.4, 'edge_cpu_cores': 1.294, 'cloud_cpu_cores': 0.011, 'idle_watts': 5.8, 'host_rapl_raw_j': 1980.0, 'host_rapl_watts': 30.78, 'host_rapl_net_j': 1606.8, 'duration_s': 64.3}
+
+=== RUN 3 | 03_edge_first_free (mode=edge-first, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '03_edge_first_free', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 28829.0, 'first_seen_p95_ms': 434849.0, 'p50_ms': 28964.0, 'p95_ms': 434849.0, 'max_ms': 434849.0, 'nft_wan_mb': 1.746, 'nft_wan_pkts': 212, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 745.7, 'edge_cpu_cores': 1.27, 'cloud_cpu_cores': 0.01, 'idle_watts': 5.8, 'host_rapl_raw_j': 106989.5, 'host_rapl_watts': 1369.26, 'host_rapl_net_j': 106536.2, 'duration_s': 78.1}
+
+=== RUN 3 | 05_adaptive_5mbit_0pct (mode=adaptive-hybrid, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '05_adaptive_5mbit_0pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 20708.5, 'first_seen_p95_ms': 39509.6, 'p50_ms': 21163.0, 'p95_ms': 41969.7, 'max_ms': 43011.0, 'nft_wan_mb': 2.79, 'nft_wan_pkts': 1125, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 680.6, 'edge_cpu_cores': 1.039, 'cloud_cpu_cores': 0.095, 'idle_watts': 5.8, 'host_rapl_raw_j': 1224.9, 'host_rapl_watts': 18.26, 'host_rapl_net_j': 835.7, 'duration_s': 67.1}
+
+=== RUN 3 | 02_cloud_only_5mbit (mode=cloud-only, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '02_cloud_only_5mbit', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 4475.5, 'first_seen_p95_ms': 12638.8, 'p50_ms': 11098.5, 'p95_ms': 18911.8, 'max_ms': 19950.0, 'nft_wan_mb': 8.889, 'nft_wan_pkts': 3446, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 626.3, 'edge_cpu_cores': 0.15, 'cloud_cpu_cores': 1.056, 'idle_watts': 5.8, 'host_rapl_raw_j': 803.0, 'host_rapl_watts': 19.18, 'host_rapl_net_j': 560.2, 'duration_s': 41.9}
+
+=== RUN 3 | 06_adaptive_5mbit_1pct (mode=adaptive-hybrid, tc=5M/100ms/1%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '06_adaptive_5mbit_1pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 22086.5, 'first_seen_p95_ms': 41528.0, 'p50_ms': 22714.5, 'p95_ms': 43385.2, 'max_ms': 44611.0, 'nft_wan_mb': 2.806, 'nft_wan_pkts': 1126, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 744.3, 'edge_cpu_cores': 0.982, 'cloud_cpu_cores': 0.094, 'idle_watts': 5.8, 'host_rapl_raw_j': 1231.5, 'host_rapl_watts': 17.85, 'host_rapl_net_j': 831.2, 'duration_s': 69.0}
+
+=== RUN 3 | 07_wan_cut_2min (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=120s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '07_wan_cut_2min', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 85605.0, 'first_seen_p95_ms': 119522.4, 'p50_ms': 91193.0, 'p95_ms': 123326.8, 'max_ms': 123987.0, 'nft_wan_mb': 2.765, 'nft_wan_pkts': 255, 'app_sent_mb': 2.742, 'app_saved_mb': 6.517, 'max_backlog': 18, 'recovery_s': 12.0, 'peak_wss_mib': 765.2, 'edge_cpu_cores': 0.59, 'cloud_cpu_cores': 0.017, 'idle_watts': 5.8, 'host_rapl_raw_j': 3031.6, 'host_rapl_watts': 22.79, 'host_rapl_net_j': 2259.7, 'duration_s': 133.0}
+
+=== RUN 3 | 01_cloud_only_free (mode=cloud-only, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 3, 'scenario': '01_cloud_only_free', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 1230.5, 'first_seen_p95_ms': 1819.2, 'p50_ms': 9824.5, 'p95_ms': 16542.5, 'max_ms': 17924.0, 'nft_wan_mb': 8.735, 'nft_wan_pkts': 347, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 665.8, 'edge_cpu_cores': 0.259, 'cloud_cpu_cores': 1.173, 'idle_watts': 5.8, 'host_rapl_raw_j': 1428.6, 'host_rapl_watts': 32.74, 'host_rapl_net_j': 1175.5, 'duration_s': 43.6}
+
+=== SERIE 4/5 (ordre aleatoire) ===
+
+=== RUN 4 | 03_edge_first_free (mode=edge-first, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '03_edge_first_free', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 23959.0, 'first_seen_p95_ms': 34684.3, 'p50_ms': 24095.5, 'p95_ms': 34962.9, 'max_ms': 36663.0, 'nft_wan_mb': 1.746, 'nft_wan_pkts': 224, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 778.3, 'edge_cpu_cores': 1.292, 'cloud_cpu_cores': 0.012, 'idle_watts': 5.8, 'host_rapl_raw_j': 2000.5, 'host_rapl_watts': 32.07, 'host_rapl_net_j': 1638.6, 'duration_s': 62.4}
+
+=== RUN 4 | 02_cloud_only_5mbit (mode=cloud-only, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '02_cloud_only_5mbit', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 4161.0, 'first_seen_p95_ms': 12271.1, 'p50_ms': 13839.0, 'p95_ms': 20434.3, 'max_ms': 22035.0, 'nft_wan_mb': 8.888, 'nft_wan_pkts': 3434, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 666.5, 'edge_cpu_cores': 0.234, 'cloud_cpu_cores': 1.264, 'idle_watts': 5.8, 'host_rapl_raw_j': 1501.6, 'host_rapl_watts': 32.38, 'host_rapl_net_j': 1232.5, 'duration_s': 46.4}
+
+=== RUN 4 | 01_cloud_only_free (mode=cloud-only, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '01_cloud_only_free', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 1013.0, 'first_seen_p95_ms': 1580.9, 'p50_ms': 9539.5, 'p95_ms': 15716.0, 'max_ms': 17179.0, 'nft_wan_mb': 8.736, 'nft_wan_pkts': 356, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 699.2, 'edge_cpu_cores': 0.194, 'cloud_cpu_cores': 1.132, 'idle_watts': 5.8, 'host_rapl_raw_j': 1466.6, 'host_rapl_watts': 34.33, 'host_rapl_net_j': 1218.7, 'duration_s': 42.7}
+
+=== RUN 4 | 07_wan_cut_2min (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=120s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '07_wan_cut_2min', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 86211.5, 'first_seen_p95_ms': 118270.1, 'p50_ms': 92582.0, 'p95_ms': 122210.4, 'max_ms': 122624.0, 'nft_wan_mb': 2.765, 'nft_wan_pkts': 250, 'app_sent_mb': 2.742, 'app_saved_mb': 6.517, 'max_backlog': 18, 'recovery_s': 12.9, 'peak_wss_mib': 779.1, 'edge_cpu_cores': 0.487, 'cloud_cpu_cores': 0.025, 'idle_watts': 5.8, 'host_rapl_raw_j': 1888.2, 'host_rapl_watts': 14.1, 'host_rapl_net_j': 1111.1, 'duration_s': 133.9}
+
+=== RUN 4 | 05_adaptive_5mbit_0pct (mode=adaptive-hybrid, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '05_adaptive_5mbit_0pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 23864.0, 'first_seen_p95_ms': 40052.2, 'p50_ms': 24210.5, 'p95_ms': 42011.8, 'max_ms': 43076.0, 'nft_wan_mb': 2.79, 'nft_wan_pkts': 1122, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 752.8, 'edge_cpu_cores': 1.015, 'cloud_cpu_cores': 0.079, 'idle_watts': 5.8, 'host_rapl_raw_j': 1278.7, 'host_rapl_watts': 17.54, 'host_rapl_net_j': 855.7, 'duration_s': 72.9}
+
+=== RUN 4 | 06_adaptive_5mbit_1pct (mode=adaptive-hybrid, tc=5M/100ms/1%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '06_adaptive_5mbit_1pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 21348.0, 'first_seen_p95_ms': 41288.7, 'p50_ms': 21976.0, 'p95_ms': 43303.2, 'max_ms': 44912.0, 'nft_wan_mb': 2.818, 'nft_wan_pkts': 1165, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 717.5, 'edge_cpu_cores': 1.002, 'cloud_cpu_cores': 0.074, 'idle_watts': 5.8, 'host_rapl_raw_j': 1257.8, 'host_rapl_watts': 18.24, 'host_rapl_net_j': 857.7, 'duration_s': 69.0}
+
+=== RUN 4 | 08_edge_first_5mbit (mode=edge-first, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '08_edge_first_5mbit', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 20210.5, 'first_seen_p95_ms': 34849.3, 'p50_ms': 20543.5, 'p95_ms': 35376.5, 'max_ms': 36299.0, 'nft_wan_mb': 1.773, 'nft_wan_pkts': 750, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 786.6, 'edge_cpu_cores': 1.238, 'cloud_cpu_cores': 0.009, 'idle_watts': 5.8, 'host_rapl_raw_j': 1155.9, 'host_rapl_watts': 19.21, 'host_rapl_net_j': 806.7, 'duration_s': 60.2}
+
+=== RUN 4 | 04_adaptive_free (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 4, 'scenario': '04_adaptive_free', 'mode': 'adaptive-hybrid', 'resolutions': '480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 4, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 24226.0, 'first_seen_p95_ms': 40770.3, 'p50_ms': 27000.5, 'p95_ms': 42766.4, 'max_ms': 44080.0, 'nft_wan_mb': 3.281, 'nft_wan_pkts': 293, 'app_sent_mb': 3.254, 'app_saved_mb': 6.517, 'max_backlog': 1, 'recovery_s': 0.0, 'peak_wss_mib': 782.4, 'edge_cpu_cores': 0.95, 'cloud_cpu_cores': 0.104, 'idle_watts': 5.8, 'host_rapl_raw_j': 1311.2, 'host_rapl_watts': 17.02, 'host_rapl_net_j': 864.2, 'duration_s': 77.1}
+
+=== SERIE 5/5 (ordre aleatoire) ===
+
+=== RUN 5 | 08_edge_first_5mbit (mode=edge-first, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '08_edge_first_5mbit', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 18453.5, 'first_seen_p95_ms': 34724.1, 'p50_ms': 18764.0, 'p95_ms': 35229.4, 'max_ms': 36322.0, 'nft_wan_mb': 1.772, 'nft_wan_pkts': 749, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 746.5, 'edge_cpu_cores': 1.299, 'cloud_cpu_cores': 0.009, 'idle_watts': 5.8, 'host_rapl_raw_j': 1144.1, 'host_rapl_watts': 19.48, 'host_rapl_net_j': 803.4, 'duration_s': 58.7}
+
+=== RUN 5 | 03_edge_first_free (mode=edge-first, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '03_edge_first_free', 'mode': 'edge-first', 'resolutions': '360p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 23852.5, 'first_seen_p95_ms': 37427.2, 'p50_ms': 24006.0, 'p95_ms': 37559.9, 'max_ms': 38977.0, 'nft_wan_mb': 1.746, 'nft_wan_pkts': 215, 'app_sent_mb': 1.725, 'app_saved_mb': 7.049, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 763.0, 'edge_cpu_cores': 1.296, 'cloud_cpu_cores': 0.01, 'idle_watts': 5.8, 'host_rapl_raw_j': 1885.6, 'host_rapl_watts': 29.21, 'host_rapl_net_j': 1511.1, 'duration_s': 64.6}
+
+=== RUN 5 | 07_wan_cut_2min (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=120s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '07_wan_cut_2min', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 84459.5, 'first_seen_p95_ms': 118302.9, 'p50_ms': 90467.5, 'p95_ms': 121866.2, 'max_ms': 122278.0, 'nft_wan_mb': 2.765, 'nft_wan_pkts': 253, 'app_sent_mb': 2.742, 'app_saved_mb': 6.517, 'max_backlog': 18, 'recovery_s': 12.2, 'peak_wss_mib': 801.2, 'edge_cpu_cores': 0.518, 'cloud_cpu_cores': 0.02, 'idle_watts': 5.8, 'host_rapl_raw_j': 1866.7, 'host_rapl_watts': 14.01, 'host_rapl_net_j': 1093.6, 'duration_s': 133.2}
+
+=== RUN 5 | 04_adaptive_free (mode=adaptive-hybrid, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '04_adaptive_free', 'mode': 'adaptive-hybrid', 'resolutions': '480p', 'emitted': 10, 'visible': 10, 'clips_sent': 9, 'telemetry_only': 1, 'offload_audio': 4, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 27164.5, 'first_seen_p95_ms': 38644.4, 'p50_ms': 28072.0, 'p95_ms': 40490.2, 'max_ms': 41311.0, 'nft_wan_mb': 3.262, 'nft_wan_pkts': 302, 'app_sent_mb': 3.234, 'app_saved_mb': 6.5, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 755.7, 'edge_cpu_cores': 0.915, 'cloud_cpu_cores': 0.098, 'idle_watts': 5.8, 'host_rapl_raw_j': 1355.1, 'host_rapl_watts': 17.48, 'host_rapl_net_j': 905.3, 'duration_s': 77.5}
+
+=== RUN 5 | 02_cloud_only_5mbit (mode=cloud-only, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '02_cloud_only_5mbit', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 4205.5, 'first_seen_p95_ms': 13157.4, 'p50_ms': 10829.5, 'p95_ms': 18228.6, 'max_ms': 19368.0, 'nft_wan_mb': 8.888, 'nft_wan_pkts': 3438, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 643.7, 'edge_cpu_cores': 0.158, 'cloud_cpu_cores': 1.084, 'idle_watts': 5.8, 'host_rapl_raw_j': 799.7, 'host_rapl_watts': 19.46, 'host_rapl_net_j': 561.3, 'duration_s': 41.1}
+
+=== RUN 5 | 01_cloud_only_free (mode=cloud-only, tc=0M/0ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '01_cloud_only_free', 'mode': 'cloud-only', 'resolutions': 'raw', 'emitted': 10, 'visible': 10, 'clips_sent': 10, 'telemetry_only': 0, 'offload_audio': 0, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 1467.5, 'first_seen_p95_ms': 2008.5, 'p50_ms': 7812.5, 'p95_ms': 12483.9, 'max_ms': 13334.0, 'nft_wan_mb': 8.737, 'nft_wan_pkts': 384, 'app_sent_mb': 8.712, 'app_saved_mb': 0.0, 'max_backlog': 0, 'recovery_s': 0.0, 'peak_wss_mib': 656.2, 'edge_cpu_cores': 0.16, 'cloud_cpu_cores': 0.883, 'idle_watts': 5.8, 'host_rapl_raw_j': 800.1, 'host_rapl_watts': 19.41, 'host_rapl_net_j': 560.9, 'duration_s': 41.2}
+
+=== RUN 5 | 06_adaptive_5mbit_1pct (mode=adaptive-hybrid, tc=5M/100ms/1%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '06_adaptive_5mbit_1pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 22414.0, 'first_seen_p95_ms': 43040.4, 'p50_ms': 23091.0, 'p95_ms': 45055.6, 'max_ms': 46123.0, 'nft_wan_mb': 2.792, 'nft_wan_pkts': 1107, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 792.6, 'edge_cpu_cores': 0.931, 'cloud_cpu_cores': 0.067, 'idle_watts': 5.8, 'host_rapl_raw_j': 1294.9, 'host_rapl_watts': 17.52, 'host_rapl_net_j': 866.1, 'duration_s': 73.9}
+
+=== RUN 5 | 05_adaptive_5mbit_0pct (mode=adaptive-hybrid, tc=5M/20ms/0%, cut=0s, stagger=10s) ===
+[result] {'run_id': 5, 'scenario': '05_adaptive_5mbit_0pct', 'mode': 'adaptive-hybrid', 'resolutions': '360p+480p', 'emitted': 10, 'visible': 10, 'clips_sent': 8, 'telemetry_only': 2, 'offload_audio': 2, 'shed': 0, 'failed_edge': 0, 'lost': 0, 'first_seen_p50_ms': 24978.5, 'first_seen_p95_ms': 42927.0, 'p50_ms': 25309.5, 'p95_ms': 45136.6, 'max_ms': 46290.0, 'nft_wan_mb': 2.79, 'nft_wan_pkts': 1122, 'app_sent_mb': 2.723, 'app_saved_mb': 6.535, 'max_backlog': 2, 'recovery_s': 0.0, 'peak_wss_mib': 788.9, 'edge_cpu_cores': 0.889, 'cloud_cpu_cores': 0.06, 'idle_watts': 5.8, 'host_rapl_raw_j': 1317.3, 'host_rapl_watts': 16.5, 'host_rapl_net_j': 854.2, 'duration_s': 79.8}
+
+=== BENCHMARK TERMINE : monitoring/benchmark_summary_v2.csv ===

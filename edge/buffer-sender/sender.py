@@ -35,6 +35,7 @@ BATCH_MAX_SIZE = int(os.getenv("BATCH_MAX_SIZE", "5"))
 BATCH_MAX_WAIT_S = float(os.getenv("BATCH_MAX_WAIT_S", "4.0"))
 MAX_BUFFER_MB = float(os.getenv("MAX_BUFFER_MB", "500.0"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "20"))
+ANALYSIS_TIMEOUT_S = float(os.getenv("ANALYSIS_TIMEOUT_S", "45.0"))
 CONF_THRES = float(os.getenv("CONF_THRES", "0.50"))
 
 LOW_MBPS, HIGH_MBPS = 6.0, 9.0
@@ -235,17 +236,28 @@ def enforce_disk_budget():
     if total_b <= limit_b:
         return
     rows = conn.execute(
-        "SELECT segment_id, video_path FROM queue WHERE media_status='PENDING' ORDER BY created_at ASC"
+        "SELECT segment_id, video_path, payload_json, meta_status FROM queue WHERE media_status='PENDING' ORDER BY created_at ASC"
     ).fetchall()
-    for seg_id, vpath in rows:
+    for seg_id, vpath, pjson, meta_st in rows:
         if total_b <= limit_b:
             break
+        sz = Path(vpath).stat().st_size if (vpath and Path(vpath).exists()) else 0
+        new_pjson = pjson
+        if meta_st == "PENDING":
+            obj = json.loads(pjson)
+            obj["video_sent"] = False
+            obj["expect_media"] = False
+            if obj.get("analysis") == "ok":
+                obj["analysis"] = "media_shed"
+            new_pjson = json.dumps(obj)
+        conn.execute(
+            "UPDATE queue SET media_status='SHED', video_path='', payload_json=? WHERE segment_id=?",
+            (new_pjson, seg_id),
+        )
+        conn.commit()
         if vpath and Path(vpath).exists():
-            sz = Path(vpath).stat().st_size
             Path(vpath).unlink(missing_ok=True)
             total_b -= sz
-        conn.execute("UPDATE queue SET media_status='SHED', video_path='' WHERE segment_id=?", (seg_id,))
-        conn.commit()
         SHED_COUNTER.inc()
         print(f"[sender] Disque plein : delestage clip {seg_id} (SHED, metadonnees conservees)", flush=True)
 
@@ -284,7 +296,7 @@ def ingest_ready_files():
 
         complete = lang_f.exists() and anim_f.exists()
         age = time.time() - split_f.stat().st_mtime
-        if not complete and age < 45:
+        if not complete and age < ANALYSIS_TIMEOUT_S:
             continue
 
         lang_res = json.loads(lang_f.read_text()) if lang_f.exists() else {}
