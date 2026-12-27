@@ -1,103 +1,210 @@
-# Rapport Technique Final : VidP-Edge V2
-## Pipeline Vidéo Hybride Adaptatif Edge-Cloud, Résilient, Durci et Frugal
+# VidP-Edge : Pipeline Vidéo Hybride Adaptatif Edge-Cloud
 
-* **Sujet :** Projet Cloud, Sujet 1 (VidP-Edge)
-* **Dépôt Git :** `https://github.com/makeu05/projet-1`
-* **Date :** Décembre 2026
+Projet Cloud (Sujet 1) : pipeline vidéo conteneurisé Edge-Cloud résilient aux pannes réseau, durci (`UID 10001/101`, `read_only`, `cap_drop: ALL`), frugal en CPU/énergie (`1,80 vCPU` sur l'Edge, zéro PyTorch) et instrumenté de bout en bout (`eBPF`, `nftables`, `cAdvisor`, `Prometheus`, `Grafana`, `Intel RAPL`).
 
----
-
-## 1. Résumé exécutif
-
-**VidP-Edge** est un système distribué Edge-Cloud de traitement vidéo conçu pour rester opérationnel sous contrainte WAN (`5 Mbit/s`, délai `100 ms`, perte `1 %`) ou coupure totale (`120 s`), tout en minimisant le trafic réseau, l'empreinte CPU/mémoire (`WSS`) et l'énergie matérielle.
-
-Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétitions randomisées = `40` runs, `400` segments du 23 décembre 2026, et campagne d'ablation qualité `1ffd63a`) :
-* **Efficacité réseau (mesurée au noyau par `nftables postrouting`) :**
-  * `03_edge_first_free (360p)` : **`1,746 Mo`** (`224` pkts) contre **`8,888 Mo`** (`3 438` pkts) en `02_cloud_only_5mbit` (**`-80,4 %` octets**, **`-93,5 %` paquets**).
-  * `08_edge_first_5mbit (360p)` : **`1,772 Mo`** (`749` pkts), soit **`-80,1 %` octets** et **`-78,2 %` paquets** à débit identique.
-  * `05_adaptive_5mbit_0pct (360p+480p)` : **`2,790 Mo`** (`1 122` pkts), soit **`-68,6 %` octets** et **`-67,4 %` paquets**.
-* **Résilience et intégrité :** `0` perte, `0` échec, `0` délestage sur les `400` segments. En coupure WAN de `120 s` (`07_wan_cut_2min`), `max_backlog = 18` et reprise médiane en **`12,1 s`**, avec envoi prioritaire Voie 1 (métadonnées et miniatures `< 25 Ko`) avant Voie 2 (`.mp4`). Résilience validée face à `SIGKILL` sous `5 Mbit/s` (`SQLITE_INTEGRITY: ok`, `4/4` segments), quarantaine des fichiers corrompus (`done/failed/`) et délestage disque atomique (`SHED` -> `COMPLETED / NONE / media_shed`).
-* **Efficacité énergétique (`Intel RAPL`) et Bonus Énergie :**
-  * À `5 Mbit/s`, `05_adaptive_5mbit_0pct` consomme **`854,2 J`** nets (médiane) contre **`1 155,5 J`** en `02_cloud_only_5mbit` (**`-26,1 %`**) et **`1 559,9 J`** en `08_edge_first_5mbit` (**`-45,2 %`**), à latence identique à `edge-first` (`delta = +41 ms`, non significatif).
-  * En ablation (`timeouts: 0`), `C_360p_frugal` (Silero VAD + *motion skip* `2.0` + `360p`) évite **`30,0 %`** d'inférences YOLO, réduit la latence **`p95` de `57,5 %`** (`34,6 s` vs `81,4 s`), réduit l'énergie nette RAPL de **`73,4 %`** (`829,3 J` vs `3 119,1 J`, et **`-76,8 %`** à `480p`) tout en **supprimant une hallucination Whisper** sur le silence pur (`100 %` de justesse réelle sur la vérité terrain).
+* **Rapport technique complet :** [`RAPPORT_TECHNIQUE.md`](./RAPPORT_TECHNIQUE.md)
+* **Données brutes :** `monitoring/benchmark_summary_v2.csv`, `monitoring/benchmark_raw_segments_v2.csv`, `monitoring/ablation_summary.csv`
 
 ---
 
-## 2. Architecture et choix techniques
+## 1. Architecture du système (V2 durcie)
 
-* **Nœud Edge (`192.168.122.32`, VM KVM Ubuntu 24.04, `2 vCPU`, `4 Go RAM`) :** provisionné par Ansible (`deploy/edge.yml`). Quatre conteneurs applicatifs plafonnés à **`1,80 vCPU`** (`0.5 + 0.6 + 0.5 + 0.2`) laissant `0,20 vCPU` au noyau et aux sondes (`cadvisor 0.60.6`, `node-exporter`, `ebpf_exporter v2.4.2`). Volume `edge_tmpfs` (`256 Mio`) partagé sur `/data/processed` et persistance disque `/data/buffer/clips/` avec SQLite WAL (`PRAGMA synchronous=FULL`).
-* **Pipeline frugal sans PyTorch :**
-  1. `edge-downscale-splitter` (`0.5 CPU`, Alpine + FFmpeg) : multi-formats (`.mp4/.mkv/.mov/.avi/.webm/.ts`), vérification de stabilité d'écriture, quarantaine (`done/failed/`), décodage unique (`360p/480p`, `-preset veryfast -crf 30 -threads 1`, WAV `16 kHz` mono, `1 fps`, miniature `< 25 Ko`), ID déterministe SHA-256 et arbitrage `LOCAL` vs `OFFLOAD_AUDIO` (si CPU >= `80 %`, `wan_up == 1`, débit `> 8 Mbit/s` et backlog `< 2`).
-  2. `edge-lang-subtitle` (`0.6 CPU`, 1 thread) : `faster-whisper 1.2.1` (`tiny`, `int8`, `local_files_only=True`, `/opt/hf_cache`), Silero VAD configurable (`VAD_FILTER`).
-  3. `edge-animal-detect` (`0.5 CPU`, 1 thread) : `ONNX Runtime` + `yolov8n.onnx` (13 Mo), *letterbox* `9:16`, *motion skip* dynamique (`2.0` -> `3.5`), `CONF_THRES=0.50`.
-  4. `edge-buffer-sender` (`0.2 CPU`) : gating bimodal (`Animal OU Parole`), micro-batching `TELEMETRY_ONLY` (`/api/segments/batch`), file à 2 voies (Voie 1 `JSON + .vtt + .thumb.jpg` ou `.wav` avant Voie 2 `.mp4`), vérification SQLite avant copie disque, backoff avec gigue, `MAX_ATTEMPTS=20`, `SHED` atomique, hystérésis `480p <-> 360p` (`LOW=6.0`, `HIGH=9.0`, cooldown `30 s`).
-* **Plan Cloud (local Kali, portable AWS via `infra/` et `deploy/cloud.yml`) :** Nginx frontal (`:8082->8080`, `100M`, proxy `/api/`, TLS `443` sur EC2), `api-aggregator` (FastAPI lié à `127.0.0.1:8000` en local), S3 et DynamoDB (`Floci` local / services AWS managés), workers IA Cloud (`dispatcher`, `cloud-lang`, `cloud-animal`, **mêmes images que l'Edge**).
-* **Justification Docker Compose + Ansible vs k3s :** sur une VM Edge de `2 vCPU / 4 Go`, éviter un plan de contrôle Kubernetes économise 400 à 600 Mo de RAM et conserve un ciblage direct `tc` / `iptables` / `nftables`.
+```mermaid
+flowchart LR
+    subgraph EDGE["NOEUD EDGE (VM Ubuntu 24.04, 2 vCPU, 1.80 vCPU alloues, UID 10001, RO)"]
+        direction TB
+        IN["Inbox (.mp4/.mkv/.mov/.avi/.webm/.ts)<br/>Quarantaine: done/failed/"] --> SPL["edge-downscale-splitter (0.5 CPU)<br/>360p/480p + WAV 16kHz + 1fps + thumb.jpg<br/>ID SHA-256 | Arbitrage OFFLOAD_AUDIO"]
+        SPL -->|"edge_tmpfs 256M (/data/processed)"| LNG["edge-lang-subtitle (0.6 CPU, 1 thread)<br/>faster-whisper tiny int8 + Silero VAD<br/>offline (/opt/hf_cache)"]
+        SPL -->|"edge_tmpfs 256M (/data/processed)"| ANM["edge-animal-detect (0.5 CPU, 1 thread)<br/>YOLOv8n ONNX (13 Mo) + letterbox<br/>motion skip dynamique"]
+        LNG --> BUF
+        ANM --> BUF
+        SPL -->|"cloud-only / OFFLOAD_AUDIO"| BUF["edge-buffer-sender (0.2 CPU)<br/>SQLite WAL (FULL) + clips disque<br/>Voie 1: JSON+thumb (.wav) | Voie 2: MP4<br/>Batch TELEMETRY_ONLY + Gouverneur + SHED"]
+    end
 
----
+    subgraph WAN["WAN SIMULE (tc / iptables / systemd-run / nftables)"]
+        TC["Bridage 5 Mbit/s (+20/100ms, 0/1%)<br/>ou Coupure 120s (SSH/Prom preserves)<br/>Compteur noyau inet vidp postrouting"]
+    end
 
-## 3. Modèle de menace et sécurité
+    subgraph CLOUD["PLAN CLOUD (PC hote :8082 ou AWS EC2 :80/:443)"]
+        direction TB
+        NGX["vidp-web-viewer (Nginx UID 101, RO)<br/>100M max + proxy /api/ + TLS 443<br/>En cours (miniature) / Traite (MP4+.vtt)"] --> API["vidp-cloud-api (FastAPI UID 10001, RO)<br/>Tokens Node/Admin/Internal + hmac<br/>Pydantic strict + 409 + /batch + /media"]
+        API --> S3[("S3 (Floci :4566 ou AWS S3)")]
+        API --> DDB[("DynamoDB (Floci ou AWS)")]
+        API -->|"X-Internal-Token (cloud-only / OFFLOAD_AUDIO)"| DSP["vidp-cloud-dispatcher"]
+        DSP --> CLNG["vidp-cloud-lang (meme image)"]
+        DSP --> CANM["vidp-cloud-animal (meme image)"]
+        CLNG --> DSP
+        CANM --> DSP
+        DSP --> API
+    end
 
-| Actif / Risque | Mesure appliquée et vérifiée |
-| :--- | :--- |
-| **Credentials AWS** | Zéro clé AWS sur l'Edge. IAM Instance Profile optionnel (IMDSv2 strict) ou clés limitées au Cloud. |
-| **Authentification API** | `X-Node-Token` (support `NODE_TOKENS_JSON` par `node_id`), `X-Admin-Token` (`DELETE`), `X-Internal-Token` (`/internal/cloud_result`), `hmac.compare_digest` (`401`/`403` vérifiés). |
-| **Validation & DoS** | Port `8000` lié à `127.0.0.1` (Edge -> `8000` retourne `000`), Pydantic `extra="forbid"` (`400` sur champ injecté), upload streaming borné (`100M` / `413`), whitelist S3 + `nosniff` (`404` sur traversal). |
-| **Interface Web** | Échappement DOM strict (`esc()`) contre XSS stocké, CORS restreint. |
-| **Privilèges système** | Conteneurs applicatifs en `UID 10001:10001` (`101:101` Nginx), `read_only: true`, `cap_drop: ["ALL"]`, `no-new-privileges: true` ; scripts `tc` dans `/usr/local/sbin/` (`root:root`, `0755`) avec `sudoers` restreint et filet `systemd-run`. |
-| **Secrets & vulnérabilités** | `.env` et `.vault_pass` hors Git, `ansible-vault` Edge/Cloud, `python-multipart` mis à niveau (`0.0.30`, `CVE-2026-24486` corrigée). |
+    subgraph OBS["OBSERVABILITE & ENERGIE (8/8 cibles Prometheus UP)"]
+        MON["ebpf_exporter (kfree_skb, TCP)<br/>node-exporter + cAdvisor 0.60.6<br/>buffer (:9105) + Intel RAPL (:9106)"] --> PROM["Prometheus (:9090)"] --> GRAF["Grafana (:3000)<br/>Dashboard V2 (8 panneaux)"]
+    end
 
----
-
-## 4. Protocole expérimental
-
-* **Horloges et compteurs :** synchronisation `chrony` vérifiée (`System time < 5 ms`), comptage réseau noyau `nftables` (`table inet vidp`, `hook postrouting`, persistée via `vidp-nft-counter.service`), 7 programmes eBPF actifs (`kfree_skb_total`, `tcp_syn_backlog`, `tcp_window_clamps_total`, `timer_starts_total`), énergie physique hôte `Intel RAPL` (`idle_p20 = 5,80 W` sur 10 × 2 s ; filtre anti-reset `> 250 W` ajouté dans `rapl-exporter`).
-* **Suite reproductible (4 vidéos, 10 segments/run, `stagger = 10 s`) :** `sample_dog_fr.mp4`, `9HKrrfgTN5k.mp4`, `2UqIJlVQE7o.mp4`, `calm_forest_sim.mp4`.
-* **Méthodologie :** `8` scénarios exécutés en ordre aléatoire entrelacé (`--reps 5`, soit `40` runs / `400` segments). Percentiles (`p50`, `p95`, `max`) et `IC95` calculés par bootstrap par répétition (`scripts/analyze_bench.py`, `B = 5000`).
-
----
-
-## 5. Résultats expérimentaux
-
-### 5.1 Campagne principale `--reps 5` (`n=50`/scénario, `lost=0`, `shed=0`, `fail=0`, `idle_p20=5,80 W`)
-
-| Scénario | Résol. | `first_seen p50` [IC95] (ms) | `e2e p50` [IC95] (ms) | `e2e p95` / `max` (ms) | `nft` Mo | `nft` pkts | `offl` / `tel` | `WSS max` (MiB) | `eCPU` / `cCPU` | `RAPL net` méd [min;max] (J) | Reprise / Bklg |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `01_cloud_only_free` | `raw` | 1 148 [1 007;1 305] | 9 522 [8 149;11 262] | 18 024 / 22 683 | 8,735 | 347 | 0 / 0 | 699,2 | 0,23 / 1,13 | 1 218,7 [561;1 320] | 0 s / 0 |
-| `02_cloud_only_5mbit` | `raw` | 4 161 [4 149;4 515] | 12 250 [11 426;13 744] | 21 097 / 22 870 | 8,888 | 3 438 | 0 / 0 | 698,0 | 0,20 / 1,08 | 1 155,5 [560;1 232] | 0 s / 0 |
-| `03_edge_first_free` (brut `n=50`) | `360p` | 24 742 [23 243;26 562] | 24 860 [23 372;26 702] | 38 731 / 434 849* | **1,746** | **224** | 0 / 10 | 778,3 | 1,29 / 0,01 | 1 638,6 [1 502;106 536*] | 0 s / 2 |
-| *`03_edge_first_free` (hors run 3, `n=40`)* | `360p` | *23 407* | *23 546* | *36 671 / 38 977* | *1,746* | *224* | *0 / 8* | *778,3* | *1,29 / 0,01* | *1 574,8 [1 502;1 663]* | *0 s / 2* |
-| `04_adaptive_free` | `480p` | 26 126 [24 244;29 073] | 27 792 [26 444;29 332] | 43 454 / 47 094 | 3,262 | 298 | 20 / 7 | 893,3 | 0,95 / 0,11 | 905,3 [858;1 874] | 0 s / 4 |
-| `05_adaptive_5mbit_0pct` | `360p+480p` | 22 908 [22 082;24 881] | 23 291 [22 495;25 204] | 43 369 / 46 290 | 2,790 | 1 122 | 11 / 10 | 788,9 | 1,01 / 0,08 | **854,2** [771;1 794] | 0 s / 2 |
-| `06_adaptive_5mbit_1pct` | `360p+480p` | 22 546 [21 419;23 505] | 23 118 [22 050;24 201] | 44 777 / 46 123 | 2,813 | 1 127 | 10 / 10 | 824,8 | 1,00 / 0,09 | **857,7** [827;1 724] | 0 s / 2 |
-| `07_wan_cut_2min` | `360p+480p` | 86 617 [84 918;87 500] | 92 249 [91 060;93 334] | 122 662 / 124 956 | 2,765 | 255 | 11 / 10 | 801,2 | 0,52 / 0,03 | 1 618,4 [1 094;2 626] | **12,1 s** / 18 |
-| `08_edge_first_5mbit` | `360p` | 22 960 [19 665;25 021] | 23 332 [19 938;25 400] | 36 986 / 38 037 | **1,772** | **749** | 0 / 10 | 786,6 | 1,30 / 0,01 | 1 559,9 [803;1 754] | 0 s / 2 |
-
-*\*Anomalie documentée et non effacée du CSV brut : sur `run_id=3` de `03_edge_first_free`, le compteur RAPL a subi un reset/saut matériel (`106 989,5 J` sur `78,1 s` = `1 369,26 W`, physiquement impossible sur CPU portable) accompagné d'un saut d'horloge murale de `434 849 ms` sur les 2 segments `TELEMETRY_ONLY`. Un garde-fou `> 250 W` a été ajouté ensuite dans `monitoring/rapl-exporter/exporter.py`.*
-
-**Tests bootstrap significatifs (`analyze_bench.py --compare`, `n=50`) :**
-* `02_cloud_only_5mbit - 08_edge_first_5mbit` : `-11 082 ms`, `IC95 [-13 528 ; -7 711]` (significatif).
-* `02_cloud_only_5mbit - 05_adaptive_5mbit_0pct` : `-11 042 ms`, `IC95 [-13 332 ; -9 244]` (significatif).
-* `08_edge_first_5mbit - 05_adaptive_5mbit_0pct` : `+41 ms`, `IC95 [-3 672 ; 2 428]` (pas de preuve d'écart en latence, mais `adaptive` économise `45,2 %` d'énergie nette RAPL grâce à `OFFLOAD_AUDIO` tandis qu'`edge-first` économise `36,5 %` d'octets WAN de plus).
-* `04_adaptive_free - 03_edge_first_free` : `+2 932 ms`, `IC95 [392 ; 5 735]` (significatif).
-
-### 5.2 Campagne d'ablation qualité et énergie (`monitoring/ablation_summary.csv`, `idle_p20 = 10,56 W`, `timeouts = 0`)
-
-| Cas | Résol. | `motion` / `VAD` | Frames `scan` / `skip` | `p50` / `p95` / `max` (ms) | `nft` Mo / pkts | `RAPL brut` / `net` (J) | Durée | Accord animaux / parole / langue |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `A_480p_full` | `480p` | `0.0` / `False` | 100 / 0 (0,0 %) | 53 201 / 81 371 / 82 575 | 2,325 / 249 | 4 424,5 / 3 119,1 | 123,6 s | Référence (1 hallucination) |
-| `B_480p_frugal` | `480p` | `2.0` / `True` | 70 / 30 (30,0 %) | 29 873 / 42 162 / 43 359 | 2,304 / 237 | 1 556,4 / **723,8 (-76,8 %)** | 78,8 s | **100 %** / 90 %* / 90 %* |
-| `C_360p_frugal` | `360p` | `2.0` / `True` | 70 / 30 (30,0 %) | **21 905 / 34 561 / 35 769** | **1,747 / 230** | **1 472,3** / 829,3 (-73,4 %) | **60,9 s** | **100 %** / 90 %* / 90 %* |
-
-*\*L'écart de 10 % (`calm_forest_sim.mp4#000`) est une amélioration réelle : sans VAD (`A_480p_full`), Whisper inventait de la parole (`sp=True, lg=en`) sur du silence pur (`anullsrc`). `B` et `C` atteignent `100 %` de justesse par rapport à la vérité terrain.*
+    BUF -->|"Voie 1 puis Voie 2"| TC --> NGX
+    EDGE -.-> MON
+    CLOUD -.-> MON
+```
 
 ---
 
-## 6. Limites et risques résiduels
+## 2. Installation des dépendances (`apt-get` et binaires)
 
-1. **Asymétrie CPU Cloud vs Edge dans le banc local :** les workers IA Cloud sur Kali totalisent `3,5 vCPU` contre `1,80 vCPU` sur la VM Edge, favorisant la latence `cloud-only` sur de petites vidéos déjà compressées (`8,9 Mo`) à `5 Mbit/s`.
-2. **Mesure RAPL sur hôte partagé :** le compteur package inclut Edge VM, Cloud local et OS hôte (d'où la variance résiduelle observée entre runs et l'anomalie de reset sur `run_id=3`). Une mesure sur matériel Edge nu isolerait strictement l'énergie Edge.
-3. **Émulation Cloud locale (`Floci`) et IaC :** `infra/` (Terraform) et `deploy/cloud.yml` passent `terraform validate` et `ansible-playbook --syntax-check`, mais n'ont pas encore été exécutés sur un compte AWS actif.
-4. **Délestage `SHED` post-Voie 1 :** si un `.mp4` est délesté *après* que sa Voie 1 a déjà été acquittée, le Cloud n'est pas encore notifié rétroactivement.
-5. **Vulnérabilités d'images de base amont :** `python-multipart` est corrigé (`0.0.30`), mais des CVE OS amont persistent dans `debian:13` (`64 HIGH, 0 CRITICAL` sur `api-aggregator`) et `ffmpeg 8.1.3-r0` Alpine (`CVE-2026-135736` CRITICAL).
-6. **Horodatage `ingest_segment` :** le diff du 23 déc. place `event_to_cloud_ms` juste avant les uploads S3/DDB ; en production, la visibilité finale reste mesurée après persistance durable dans Voie 2 et `cloud_result`.
+### 2.1 Paquets indispensables sur le PC de contrôle (Ubuntu / Debian / Kali / WSL2)
+```bash
+sudo apt-get update
+sudo apt-get install -y \
+  git curl unzip jq openssl ca-certificates \
+  openssh-client iproute2 nftables chrony \
+  python3 python3-venv ansible \
+  docker.io docker-compose-v2
+
+sudo systemctl enable --now docker chrony
+sudo usermod -aG docker "$USER"
+```
+*(Si `docker-compose-v2` est absent sur une distro utilisant le dépôt officiel Docker, installe `docker-compose-plugin` à la place. Reconnecte la session après `usermod`).*
+
+### 2.2 Virtualisation KVM/QEMU (Linux natif, pour héberger la VM Edge)
+```bash
+sudo apt-get install -y \
+  qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils virt-manager
+
+sudo systemctl enable --now libvirtd
+sudo usermod -aG libvirt,kvm "$USER"
+```
+*(Sous Windows + WSL2, utilise VirtualBox ou VMware pour la VM Ubuntu 24.04).*
+
+### 2.3 Outils optionnels (préparation de vidéos de test et scan sécurité)
+```bash
+sudo apt-get install -y ffmpeg yt-dlp
+# Trivy (si le depot Trivy est configure sur ta machine) :
+sudo apt-get install -y trivy || true
+```
+
+### 2.4 Terraform (`>= 1.5.0`) et AWS CLI v2 (si déploiement AWS)
+```bash
+TERRAFORM_VERSION="1.10.5"
+curl -fsSL "https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}/terraform_${TERRAFORM_VERSION}_linux_amd64.zip" -o /tmp/terraform.zip
+sudo unzip -o /tmp/terraform.zip -d /usr/local/bin/
+rm -f /tmp/terraform.zip /usr/local/bin/LICENSE.txt
+terraform version
+
+curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o /tmp/awscliv2.zip
+unzip -q /tmp/awscliv2.zip -d /tmp
+sudo /tmp/aws/install --update
+rm -rf /tmp/aws /tmp/awscliv2.zip
+aws --version
+```
+
+---
+
+## 3. Créer et préparer la VM Edge Ubuntu 24.04
+
+1. Sur le PC hôte, vérifier la virtualisation matérielle et activer le réseau KVM `default` :
+   ```bash
+   egrep -c '(vmx|svm)' /proc/cpuinfo
+   sudo virsh net-start default 2>/dev/null || true
+   sudo virsh net-autostart default
+   ```
+2. Créer une VM **Ubuntu 24.04 LTS** (`2 vCPU`, `4096 Mo` RAM, `25 Go` disque) dans `virt-manager` (ou VirtualBox).
+3. Dans la VM Ubuntu, installer le serveur SSH et noter son IP :
+   ```bash
+   sudo apt-get update
+   sudo apt-get install -y openssh-server curl
+   sudo systemctl enable --now ssh
+   ip -br a   # ex: 192.168.122.32
+   ```
+   *(Les paquets Edge `docker.io`, `docker-compose-v2`, `chrony`, `iproute2`, `nftables`, `curl`, `jq` sont installés automatiquement par `deploy/edge.yml`).*
+4. Depuis le PC hôte, copier la clé SSH et vérifier la présence de BTF pour eBPF :
+   ```bash
+   [ -f ~/.ssh/id_ed25519 ] || ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519
+   ssh-copy-id <USER_VM>@<IP_VM>
+   ssh <USER_VM>@<IP_VM> "ls /sys/kernel/btf/vmlinux && echo PRET"
+   ```
+5. *(Recommandé)* Prendre un snapshot vierge avant déploiement :
+   ```bash
+   sudo virsh snapshot-create-as --domain <NOM_VM> --name clean-ubuntu-vierge
+   ```
+
+---
+
+## 4. Cloner, générer les secrets et déployer
+
+```bash
+git clone https://github.com/makeu05/projet-1.git vidp-edge
+cd vidp-edge
+
+# 1. Generer les jetons aleatoires locaux (hors Git)
+NODE_TOK=$(openssl rand -hex 24)
+ADMIN_TOK=$(openssl rand -hex 24)
+INT_TOK=$(openssl rand -hex 24)
+
+cat <<EOF > .env
+VIDP_NODE_TOKEN=${NODE_TOK}
+VIDP_ADMIN_TOKEN=${ADMIN_TOK}
+VIDP_INTERNAL_TOKEN=${INT_TOK}
+AWS_ENDPOINT_URL=http://floci:4566
+AWS_DEFAULT_REGION=eu-west-3
+AWS_ACCESS_KEY_ID=test
+AWS_SECRET_ACCESS_KEY=test
+ALLOWED_ORIGIN=http://localhost:8082
+EOF
+chmod 600 .env
+
+openssl rand -hex 24 > .vault_pass && chmod 600 .vault_pass
+printf 'vault_edge_node_token: "%s"\n' "${NODE_TOK}" > deploy/group_vars/edge/vault.yml
+ansible-vault encrypt --vault-password-file .vault_pass deploy/group_vars/edge/vault.yml
+```
+
+Adapter `<IP_VM>`, `<USER_VM>` et `<IP_TON_PC>` (sous KVM `virbr0`, `<IP_TON_PC>` = `192.168.122.1`) dans :
+1. **`deploy/inventory.ini`** : `edge-vm-01 ansible_host=<IP_VM> ansible_user=<USER_VM>`
+2. **`deploy/group_vars/edge/vars.yml`** : `edge_ip: "<IP_VM>"`, `cloud_ip: "<IP_TON_PC>"`, `cloud_port: 8082`
+3. **`monitoring/prometheus.yml`** : `sed -i "s/192.168.122.32/<IP_VM>/g" monitoring/prometheus.yml`
+
+Lancer la stack complète :
+```bash
+# 1. Cloud local + Observabilite sur ton PC (1er build: ~3 a 5 min)
+docker compose -f docker-compose.local.yml up -d --build
+
+# 2. Deploiement automatique du noeud Edge via Ansible
+ansible-playbook -i deploy/inventory.ini deploy/edge.yml --vault-password-file .vault_pass -K
+
+# 3. Recharger Prometheus
+docker compose -f docker-compose.local.yml restart prometheus
+```
+
+### Déploiement distant AWS (Terraform + `deploy/cloud.yml`)
+```bash
+export AWS_ACCESS_KEY_ID="..."
+export AWS_SECRET_ACCESS_KEY="..."
+export AWS_SESSION_TOKEN="..."   # si compte temporaire AWS Academy
+export AWS_DEFAULT_REGION="eu-west-3"
+
+terraform -chdir=infra init
+terraform -chdir=infra apply -var="allowed_ssh_cidr=$(curl -fsSL https://checkip.amazonaws.com)/32" -var="ssh_public_key=$(cat ~/.ssh/id_ed25519.pub)"
+ansible-playbook -i deploy/inventory.aws.ini deploy/cloud.yml --vault-password-file .vault_pass
+```
+*(Ajouter `-var="use_iam_role=false"` si `iam:CreateRole` est bloqué par le compte étudiant).*
+
+---
+
+## 5. Interfaces, tests `tc` et synthèse des résultats
+
+* **Web Viewer :** `http://localhost:8082`
+* **Grafana (`VidP-Edge Monitoring V2`) :** `http://localhost:3000` (`admin` / `admin`)
+* **Prometheus Targets :** `http://localhost:9090/targets` (`8/8` cibles `up`)
+
+```bash
+# Envoyer la video de demo
+scp demo/sample.mp4 <USER_VM>@<IP_VM>:/tmp/sample.mp4
+ssh <USER_VM>@<IP_VM> "mv /tmp/sample.mp4 /opt/vidp-edge/data/inbox/"
+
+# Bridage 5 Mbit/s / reset / coupure WAN 120 s (SSH & Grafana preserves)
+ssh -t <USER_VM>@<IP_VM> "sudo /usr/local/sbin/tc_limit.sh 5 <IP_TON_PC> 8082 20 0"
+ssh -t <USER_VM>@<IP_VM> "sudo /usr/local/sbin/tc_limit.sh reset <IP_TON_PC> 8082"
+ssh -t <USER_VM>@<IP_VM> "sudo /usr/local/sbin/tc_cut_2min.sh <IP_TON_PC> 8082 120"
+```
+
+* **Campagne `--reps 5` (40 runs, 400 segments, `0` perte) :** `edge-first (360p)` réduit de **`80,4 %`** les octets WAN et de **`93,5 %`** les paquets (`03` vs `02`), `adaptive-hybrid (5 Mbit/s)` réduit de **`26,1 %`** l'énergie nette RAPL vs `cloud-only` (`854,2 J` vs `1 155,5 J`) et de **`45,2 %`** vs `edge-first` (`1 559,9 J`), et la coupure `120 s` reprend en **`12,1 s`** (médiane) sans perte.
+* **Ablation qualité (`timeouts: 0`) :** `C_360p_frugal` évite **`30,0 %`** d'inférences YOLO, réduit **`p95` de `57,5 %`** et l'énergie nette RAPL de **`73,4 %`**, tout en éliminant une hallucination Whisper sur le silence pur.
