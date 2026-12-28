@@ -455,6 +455,53 @@ async def upload_segment_media(
     return {"status": "media_stored", "segment_id": segment_id, "e2e_latency_ms": latency_ms}
 
 
+@app.post("/api/segments/{segment_id}/shed")
+def notify_segment_shed(
+    segment_id: str,
+    content_hash: Optional[str] = Form(None),
+    x_node_token: Optional[str] = Header(None),
+):
+    if not SAFE_ID_RE.match(segment_id):
+        raise HTTPException(status_code=400, detail="Invalid segment_id")
+
+    existing = ddb_get_consistent(segment_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Segment metadata not found")
+
+    verify_node_auth(x_node_token, existing.get("node_id"))
+
+    if content_hash and existing.get("content_hash") and existing.get("content_hash") != content_hash:
+        SEGMENTS_CONFLICT.inc()
+        raise HTTPException(status_code=409, detail="Content hash mismatch on shed notification")
+
+    mstatus = existing.get("media_status", "NONE")
+    if mstatus == "SHED":
+        SEGMENTS_DEDUP.inc()
+        return {"status": "duplicate_ignored", "segment_id": segment_id}
+    if mstatus == "COMPLETED":
+        SEGMENTS_CONFLICT.inc()
+        raise HTTPException(status_code=409, detail="Cannot shed already completed media")
+
+    now_ms = int(time.time() * 1000)
+    still_waiting_ai = existing.get("analysis") in ("cloud-pending", "cloud-audio-pending")
+    new_status = "PROCESSING" if still_waiting_ai else "COMPLETED"
+    new_analysis = existing.get("analysis", "ok") if still_waiting_ai else "media_shed"
+
+    table.update_item(
+        Key={"segment_id": segment_id},
+        UpdateExpression="SET media_status=:ms, #st=:st, analysis=:a, video_sent=:vs, shed_ts_ms=:ts",
+        ExpressionAttributeNames={"#st": "status"},
+        ExpressionAttributeValues={
+            ":ms": "SHED",
+            ":st": new_status,
+            ":a": new_analysis,
+            ":vs": False,
+            ":ts": now_ms,
+        },
+    )
+    return {"status": "shed_recorded", "segment_id": segment_id, "final_status": new_status}
+
+
 @app.post("/api/segments/batch")
 def ingest_telemetry_batch(
     batch: TelemetryBatchPayload,

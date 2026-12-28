@@ -13,6 +13,10 @@ FAILED = DONE / "failed"
 POLICY_FILE = Path("/data/policy/target_height")
 WAN_STATE_FILE = Path("/data/policy/wan_state.json")
 DECISION_LOG = Path("/data/policy/policy_decisions.jsonl")
+OFFLOAD_STATE_FILE = Path("/data/policy/offload_state")
+OFFLOAD_LOW_MBPS = float(os.getenv("OFFLOAD_LOW_MBPS", "7.0"))
+OFFLOAD_HIGH_MBPS = float(os.getenv("OFFLOAD_HIGH_MBPS", "9.0"))
+OFFLOAD_MAX_BACKLOG = int(os.getenv("OFFLOAD_MAX_BACKLOG", "2"))
 
 ALLOWED_EXTS = {".mp4", ".mkv", ".mov", ".avi", ".webm", ".ts"}
 DEFAULT_HEIGHT = os.getenv("TARGET_HEIGHT", "360")
@@ -56,23 +60,48 @@ def read_wan_state() -> dict:
     return {"wan_up": 1, "wan_bw_mbps": 50.0, "backlog": 0}
 
 
+def should_offload_audio(
+    cpu_pct: float,
+    measured_mbps: float,
+    bw_measured: bool,
+    cloud_available: bool,
+    backlog: int,
+    prev_offload: bool,
+) -> tuple[bool, str]:
+    if not cloud_available:
+        return False, "wan_down"
+    if not bw_measured:
+        return False, "bw_unmeasured"
+    if backlog >= OFFLOAD_MAX_BACKLOG:
+        return False, "backlog_high"
+    if cpu_pct < OFFLOAD_CPU_THRES:
+        return False, "cpu_below_thres"
+    if measured_mbps >= OFFLOAD_HIGH_MBPS:
+        return True, "bw_above_high"
+    if measured_mbps <= OFFLOAD_LOW_MBPS:
+        return False, "bw_below_low"
+    return prev_offload, "hysteresis_hold"
+
+
 def decide_offload_audio(has_wav: bool, cpu_pct: float) -> tuple[bool, dict]:
     if PIPELINE_MODE != "adaptive-hybrid" or not has_wav:
-        return False, {"reason": "mode_or_no_wav"}
+        return False, {"decision": "LOCAL", "reason": "mode_or_no_wav"}
     ws = read_wan_state()
-    offload = (
-        cpu_pct >= OFFLOAD_CPU_THRES
-        and int(ws.get("wan_up", 0)) == 1
-        and float(ws.get("wan_bw_mbps", 0.0)) > 8.0
-        and int(ws.get("backlog", 0)) < 2
-    )
+    prev = OFFLOAD_STATE_FILE.exists() and OFFLOAD_STATE_FILE.read_text().strip() == "1"
+    bw_measured = bool(ws.get("bw_measured", False))
+    mbps = float(ws.get("wan_bw_mbps", 0.0))
+    wan_up = int(ws.get("wan_up", 0)) == 1
+    backlog = int(ws.get("backlog", 0))
+    offload, reason = should_offload_audio(cpu_pct, mbps, bw_measured, wan_up, backlog, prev)
+    atomic_write_text(OFFLOAD_STATE_FILE, "1" if offload else "0")
     return offload, {
         "ts": time.time(),
         "decision": "OFFLOAD_AUDIO" if offload else "LOCAL",
+        "reason": reason,
+        "prev_offload": prev,
         "cpu_pct": cpu_pct,
         **ws,
     }
-
 
 def is_h264_mp4(p: Path) -> bool:
     if p.suffix.lower() != ".mp4":

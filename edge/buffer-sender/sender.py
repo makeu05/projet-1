@@ -89,6 +89,7 @@ for ddl in (
     "ALTER TABLE queue ADD COLUMN attempts INTEGER DEFAULT 0",
     "ALTER TABLE queue ADD COLUMN next_retry_ts REAL DEFAULT 0",
     "ALTER TABLE queue ADD COLUMN event_ts_ms INTEGER DEFAULT 0",
+    "ALTER TABLE queue ADD COLUMN shed_notify_status TEXT NOT NULL DEFAULT 'NONE'",
 ):
     try:
         conn.execute(ddl)
@@ -96,7 +97,8 @@ for ddl in (
         pass
 conn.commit()
 
-last_upload_mbps = 50.0
+last_upload_mbps = 0.0
+bw_measured = False
 wan_is_up = 1
 low_streak = 0
 last_switch = 0.0
@@ -147,6 +149,7 @@ def update_governor(total_backlog: int):
     global low_streak, last_switch
     atomic_write_text(WAN_STATE_FILE, json.dumps({
         "wan_up": wan_is_up,
+        "bw_measured": bw_measured,
         "wan_bw_mbps": round(last_upload_mbps, 2),
         "backlog": total_backlog,
     }))
@@ -157,8 +160,8 @@ def update_governor(total_backlog: int):
     if MODE != "adaptive-hybrid":
         return
 
-    degraded = total_backlog >= 3 or wan_is_up == 0 or last_upload_mbps < LOW_MBPS
-    healthy = total_backlog == 0 and wan_is_up == 1 and last_upload_mbps > HIGH_MBPS
+    degraded = total_backlog >= 3 or wan_is_up == 0 or (bw_measured and last_upload_mbps < LOW_MBPS)
+    healthy = total_backlog == 0 and wan_is_up == 1 and bw_measured and last_upload_mbps > HIGH_MBPS
     low_streak = (low_streak + 1) if degraded else 0
 
     current = POLICY_FILE.read_text().strip() if POLICY_FILE.exists() else "480"
@@ -250,9 +253,10 @@ def enforce_disk_budget():
             if obj.get("analysis") == "ok":
                 obj["analysis"] = "media_shed"
             new_pjson = json.dumps(obj)
+        shed_notify = "PENDING" if meta_st == "SENT" else "NONE"
         conn.execute(
-            "UPDATE queue SET media_status='SHED', video_path='', payload_json=? WHERE segment_id=?",
-            (new_pjson, seg_id),
+            "UPDATE queue SET media_status='SHED', shed_notify_status=?, video_path='', payload_json=? WHERE segment_id=?",
+            (shed_notify, new_pjson, seg_id),
         )
         conn.commit()
         if vpath and Path(vpath).exists():
@@ -480,7 +484,7 @@ def flush_telemetry_batch():
 
 
 def flush_voie1_events():
-    global last_upload_mbps, wan_is_up
+    global last_upload_mbps, bw_measured, wan_is_up
     rows = conn.execute(
         "SELECT segment_id, payload_json, payload_type, video_path, thumb_path, wav_path, raw_bytes, attempts FROM queue "
         "WHERE meta_status='PENDING' AND payload_type!='TELEMETRY_ONLY' AND next_retry_ts <= ? "
@@ -546,6 +550,7 @@ def flush_voie1_events():
             dt = max(0.01, time.monotonic() - t0)
             if ptype == "CLOUD_RAW" and sent_bytes > 100000:
                 last_upload_mbps = (sent_bytes * 8) / (dt * 1_000_000)
+                bw_measured = True
 
             wan_is_up = 1
             WAN_UP_GAUGE.set(1)
@@ -585,7 +590,7 @@ def flush_voie1_events():
 
 
 def flush_voie2_media():
-    global last_upload_mbps, wan_is_up
+    global last_upload_mbps, bw_measured, wan_is_up
     pending_meta = conn.execute("SELECT COUNT(*) FROM queue WHERE meta_status='PENDING'").fetchone()[0]
     if pending_meta > 0:
         return
@@ -637,6 +642,7 @@ def flush_voie2_media():
         dt = max(0.01, time.monotonic() - t0)
         if sz > 50000:
             last_upload_mbps = (sz * 8) / (dt * 1_000_000)
+            bw_measured = True
 
         wan_is_up = 1
         WAN_UP_GAUGE.set(1)
@@ -667,10 +673,49 @@ TARGET_RES_GAUGE.set(480 if MODE == "adaptive-hybrid" else 360)
 start_http_server(9105)
 print(f"[sender] Demarre V2 mode={MODE} selective={SELECTIVE_TRANSFER}", flush=True)
 
+def flush_shed_notifications():
+    global wan_is_up
+    rows = conn.execute(
+        "SELECT segment_id, payload_json, attempts FROM queue "
+        "WHERE shed_notify_status='PENDING' AND next_retry_ts <= ? ORDER BY event_ts_ms ASC LIMIT 5",
+        (time.time(),),
+    ).fetchall()
+    for seg_id, pjson, attempts in rows:
+        try:
+            chash = json.loads(pjson).get("content_hash", "")
+            resp = requests.post(
+                f"{BASE_API_URL}/api/segments/{seg_id}/shed",
+                headers={"X-Node-Token": EDGE_NODE_TOKEN},
+                data={"content_hash": chash},
+                timeout=(10, 15),
+                verify=TLS_VERIFY,
+            )
+            if resp.status_code in (200, 404, 409):
+                conn.execute("UPDATE queue SET shed_notify_status='SENT' WHERE segment_id=?", (seg_id,))
+                conn.commit()
+                wan_is_up = 1
+                WAN_UP_GAUGE.set(1)
+                print(f"[sender] SHED notifie {seg_id} -> HTTP {resp.status_code}", flush=True)
+                continue
+            resp.raise_for_status()
+        except (requests.ConnectionError, requests.Timeout) as e:
+            wan_is_up = 0
+            WAN_UP_GAUGE.set(0)
+            ERR_COUNTER.inc()
+            print(f"[sender] WAN indispo sur notif SHED {seg_id}: {e}", flush=True)
+            break
+        except Exception as e:
+            delay = backoff_delay(attempts + 1)
+            conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?", (time.time() + delay, seg_id))
+            conn.commit()
+            print(f"[sender] Erreur notif SHED {seg_id}: {e}", flush=True)
+
+
 while True:
     ingest_ready_files()
     enforce_disk_budget()
     update_gauges()
+    flush_shed_notifications()
     flush_voie1_events()
     flush_telemetry_batch()
     flush_voie2_media()
