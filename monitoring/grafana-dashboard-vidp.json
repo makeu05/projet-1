@@ -324,6 +324,68 @@
           }
         }
       ]
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Erreurs, rejets, delestage et disque Edge",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus_ds"
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "lineInterpolation": "stepAfter"
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "increase(vidp_edge_send_errors_total[1m])",
+          "legendFormat": "erreurs d'envoi / min",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "B",
+          "expr": "vidp_edge_rejected_total",
+          "legendFormat": "rejets (cumul)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "C",
+          "expr": "vidp_edge_shed_total",
+          "legendFormat": "clips delestes (cumul)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        },
+        {
+          "refId": "D",
+          "expr": "vidp_edge_buffer_disk_bytes / 1048576",
+          "legendFormat": "buffer disque (Mio)",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus_ds"
+          }
+        }
+      ]
     }
   ]
 }

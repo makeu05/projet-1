@@ -24,6 +24,12 @@ SEG_SECONDS = os.getenv("SEG_SECONDS", "10")
 PIPELINE_MODE = os.getenv("PIPELINE_MODE", "adaptive-hybrid")
 PIPELINE_VERSION = os.getenv("PIPELINE_VERSION", "1")
 OFFLOAD_CPU_THRES = float(os.getenv("OFFLOAD_CPU_THRES", "80.0"))
+WAN_STATE_MAX_AGE_S = float(os.getenv("WAN_STATE_MAX_AGE_S", "30"))
+MAX_INPUT_MB = float(os.getenv("MAX_INPUT_MB", "500"))
+FFMPEG_TIMEOUT_S = float(os.getenv("FFMPEG_TIMEOUT_S", "600"))
+# Aucune lecture reseau, et pas de playlist/concat deguisee en video.
+FFMPEG_INPUT_GUARD = ["-nostdin", "-protocol_whitelist", "file",
+                      "-format_whitelist", "mov,mp4,m4a,3gp,3g2,mj2,matroska,webm,avi,mpegts,image2,jpeg_pipe,wav"]
 
 for d in (INBOX, PROCESSED, DONE, FAILED, POLICY_FILE.parent):
     d.mkdir(parents=True, exist_ok=True)
@@ -91,6 +97,9 @@ def decide_offload_audio(has_wav: bool, cpu_pct: float) -> tuple[bool, dict]:
     bw_measured = bool(ws.get("bw_measured", False))
     mbps = float(ws.get("wan_bw_mbps", 0.0))
     wan_up = int(ws.get("wan_up", 0)) == 1
+    # Etat non rafraichi (sender arrete ou bloque) : traiter localement.
+    if "ts" in ws and time.time() - float(ws["ts"]) > WAN_STATE_MAX_AGE_S:
+        wan_up = False
     backlog = int(ws.get("backlog", 0))
     offload, reason = should_offload_audio(cpu_pct, mbps, bw_measured, wan_up, backlog, prev)
     atomic_write_text(OFFLOAD_STATE_FILE, "1" if offload else "0")
@@ -100,7 +109,7 @@ def decide_offload_audio(has_wav: bool, cpu_pct: float) -> tuple[bool, dict]:
         "reason": reason,
         "prev_offload": prev,
         "cpu_pct": cpu_pct,
-        **ws,
+        **{k: v for k, v in ws.items() if k != "ts"},
     }
 
 def is_h264_mp4(p: Path) -> bool:
@@ -146,8 +155,8 @@ def make_thumbnail(frames_dir: Path, out_thumb: Path) -> bool:
     mid = frames[len(frames) // 2]
     tmp_thumb = out_thumb.with_name(out_thumb.name + ".tmp.jpg")
     subprocess.run(
-        ["ffmpeg", "-y", "-i", str(mid), "-vf", "scale='min(480,iw)':-2", "-q:v", "8", str(tmp_thumb)],
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        ["ffmpeg", "-y", *FFMPEG_INPUT_GUARD, "-i", str(mid), "-vf", "scale='min(480,iw)':-2", "-q:v", "8", str(tmp_thumb)],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=FFMPEG_TIMEOUT_S,
     )
     if tmp_thumb.exists() and tmp_thumb.stat().st_size > 0:
         os.replace(tmp_thumb, out_thumb)
@@ -164,6 +173,9 @@ def process_video(video_path: Path):
         return
 
     ingest_ts_ms = int(time.time() * 1000)
+    if s1 > MAX_INPUT_MB * 1024 * 1024:
+        shutil.move(str(video_path), str(FAILED / f"{ingest_ts_ms}_{video_path.name}"))
+        raise RuntimeError(f"Fichier trop volumineux (> {MAX_INPUT_MB:.0f} Mo)")
     src_hash = sha256_file(video_path)
     work_dir = Path(f"/tmp/work_{src_hash}_{ingest_ts_ms}")
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -174,7 +186,7 @@ def process_video(video_path: Path):
             res_label = "raw"
             codec_args = ["-c", "copy"] if is_h264_mp4(video_path) else ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "23", "-c:a", "aac"]
             cmd = [
-                "ffmpeg", "-y", "-i", str(video_path),
+                "ffmpeg", "-y", *FFMPEG_INPUT_GUARD, "-i", str(video_path),
                 *codec_args, "-f", "segment", "-segment_time", SEG_SECONDS, "-reset_timestamps", "1",
                 str(work_dir / "seg_%03d.mp4"),
             ]
@@ -182,7 +194,7 @@ def process_video(video_path: Path):
             height = get_target_height()
             res_label = f"{height}p"
             cmd = [
-                "ffmpeg", "-y", "-i", str(video_path),
+                "ffmpeg", "-y", *FFMPEG_INPUT_GUARD, "-i", str(video_path),
                 "-vf", f"scale=-2:{height}",
                 "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "30", "-threads", "1",
                 "-c:a", "aac", "-b:a", "64k",
@@ -191,7 +203,7 @@ def process_video(video_path: Path):
             ]
 
         print(f"[splitter] {video_path.name} hash={src_hash} mode={PIPELINE_MODE} res={res_label}", flush=True)
-        subprocess.run(cmd, check=True)
+        subprocess.run(cmd, check=True, timeout=FFMPEG_TIMEOUT_S)
 
         segs = sorted(work_dir.glob("seg_*.mp4"))
         if not segs:
@@ -211,15 +223,15 @@ def process_video(video_path: Path):
                 frames_dir.mkdir(exist_ok=True)
                 wav_tmp = PROCESSED / f"{seg_id}.tmp.wav"
                 subprocess.run(
-                    ["ffmpeg", "-y", "-i", str(seg), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(wav_tmp)],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    ["ffmpeg", "-y", *FFMPEG_INPUT_GUARD, "-i", str(seg), "-vn", "-acodec", "pcm_s16le", "-ar", "16000", "-ac", "1", str(wav_tmp)],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=FFMPEG_TIMEOUT_S,
                 )
                 if wav_tmp.exists():
                     os.replace(wav_tmp, out_wav)
 
                 subprocess.run(
-                    ["ffmpeg", "-y", "-i", str(seg), "-vf", "fps=1", str(frames_dir / "f_%03d.jpg")],
-                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                    ["ffmpeg", "-y", *FFMPEG_INPUT_GUARD, "-i", str(seg), "-vf", "fps=1", str(frames_dir / "f_%03d.jpg")],
+                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=FFMPEG_TIMEOUT_S,
                 )
                 has_thumb = make_thumbnail(frames_dir, out_thumb)
                 cpu_now = read_cpu_pct()
@@ -254,11 +266,16 @@ def process_video(video_path: Path):
         shutil.rmtree(work_dir, ignore_errors=True)
 
 
-while True:
-    candidates = sorted(p for p in INBOX.iterdir() if p.is_file() and p.suffix.lower() in ALLOWED_EXTS)
-    for f in candidates:
-        try:
-            process_video(f)
-        except Exception as e:
-            print(f"[splitter] Quarantaine {f.name} suite erreur: {e}", flush=True)
-    time.sleep(0.5)
+def main_loop():
+    while True:
+        candidates = sorted(p for p in INBOX.iterdir() if p.is_file() and p.suffix.lower() in ALLOWED_EXTS)
+        for f in candidates:
+            try:
+                process_video(f)
+            except Exception as e:
+                print(f"[splitter] Quarantaine {f.name} suite erreur: {e}", flush=True)
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    main_loop()

@@ -10,13 +10,13 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VM_HOST = "belva@192.168.122.32"
+VM_HOST = os.getenv("VIDP_VM_HOST", "belva@192.168.122.32")
 DATASET_DIR = Path.home() / "vidp-edge/dataset"
 OUT_DIR = Path.home() / "vidp-edge/monitoring"
 API_URL = "http://localhost:8082/api/segments"
 ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
 READ_TOKEN = os.getenv("VIDP_READ_TOKEN") or ADMIN_TOKEN
-EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
+EDGE_METRICS_URL = f"http://{VM_HOST.split('@')[-1]}:9105/metrics"
 RAPL_URL = "http://localhost:9106/metrics"
 OVERRIDE_REMOTE = "/opt/vidp-edge/docker-compose.override.yml"
 

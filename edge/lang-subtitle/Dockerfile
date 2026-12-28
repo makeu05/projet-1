@@ -6,7 +6,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && mv /root/.cache/huggingface /opt/hf_cache \
     && chmod -R a+rX /opt/hf_cache \
     && groupadd -g 10001 vidp \
-    && useradd -u 10001 -g vidp -m vidp
+    && useradd -u 10001 -g vidp -m vidp \
+    && mkdir -p /data/processed && chown 10001:10001 /data/processed
 ENV HF_HOME=/opt/hf_cache XDG_CACHE_HOME=/tmp/cache
 COPY worker.py .
 USER 10001:10001

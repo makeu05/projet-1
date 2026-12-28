@@ -208,9 +208,8 @@
               security_opt: ["no-new-privileges:true"]
               tmpfs:
                 - /tmp:rw,noexec,nosuid,size=128m
-              env_file:
-                - .env
               environment:
+                - PIPELINE_MODE=${PIPELINE_MODE}
                 - TARGET_HEIGHT=360
                 - SEG_SECONDS=10
               volumes:
@@ -218,7 +217,7 @@
                 - ./data/inbox:/data/inbox
                 - ./data/done:/data/done
                 - ./data/policy:/data/policy
-                - edge_tmpfs:/data/processed
+                - edge_work:/data/processed
               cpus: "0.5"
               mem_limit: 512m
               restart: unless-stopped
@@ -242,7 +241,7 @@
                 - XDG_CACHE_HOME=/tmp/cache
               volumes:
                 - ./src/lang-subtitle/worker.py:/app/worker.py:ro
-                - edge_tmpfs:/data/processed
+                - edge_work:/data/processed
               cpus: "0.6"
               mem_limit: 768m
               restart: unless-stopped
@@ -264,7 +263,7 @@
               volumes:
                 - ./src/animal-detect/worker.py:/app/worker.py:ro
                 - ./data/policy:/data/policy:ro
-                - edge_tmpfs:/data/processed
+                - edge_work:/data/processed
               cpus: "0.5"
               mem_limit: 512m
               restart: unless-stopped
@@ -286,9 +285,9 @@
                 - ./cloud-ca.pem:/certs/cloud-ca.pem:ro
                 - ./data/buffer:/data/buffer
                 - ./data/policy:/data/policy
-                - edge_tmpfs:/data/processed
+                - edge_work:/data/processed
               ports:
-                - "9105:9105"
+                - "{{ edge_ip }}:9105:9105"
               cpus: "0.2"
               mem_limit: 256m
               restart: unless-stopped
@@ -306,7 +305,7 @@
                 - /var/lib/docker/:/var/lib/docker:ro
                 - /dev/disk/:/dev/disk:ro
               ports:
-                - "8081:8080"
+                - "{{ edge_ip }}:8081:8080"
               restart: unless-stopped
 
             node-exporter:
@@ -318,6 +317,7 @@
                 - /:/host:ro,rslave
               command:
                 - '--path.rootfs=/host'
+                - '--web.listen-address={{ edge_ip }}:9100'
               restart: unless-stopped
 
             ebpf-exporter:
@@ -330,59 +330,20 @@
                 - '--config.dir=examples'
                 - '--config.names=tcp-syn-backlog,tcp-window-clamps,tcp-retransmit,kfree_skb,cfs-throttling,oomkill,timers'
               ports:
-                - "9435:9435"
+                - "{{ edge_ip }}:9435:9435"
               restart: unless-stopped
 
           volumes:
-            edge_tmpfs:
-              driver: local
-              driver_opts:
-                type: tmpfs
-                device: tmpfs
-                o: "size=256m,mode=0777,uid=10001,gid=10001"
+            # Sur disque : les segments en cours d'analyse survivent a un redemarrage.
+            edge_work:
 
-    - name: Durcir hors-ligne les images deja en cache (0 octet telecharge) ou builder si absentes
-      ansible.builtin.shell: |
-        set -e
-        for svc in downscale-splitter buffer-sender; do
-          img="vidp-edge-${svc}:latest"
-          if docker image inspect "$img" >/dev/null 2>&1; then
-            usr=$(docker inspect -f '{% raw %}{{.Config.User}}{% endraw %}' "$img")
-            if [ "$usr" != "10001:10001" ]; then
-              docker tag "$img" "${img%:latest}:base"
-              printf "FROM %s\nRUN id -u vidp >/dev/null 2>&1 || (addgroup -S -g 10001 vidp && adduser -S -u 10001 -G vidp vidp)\nUSER 10001:10001\n" "${img%:latest}:base" | docker build --pull=false -t "$img" -
-            fi
-          else
-            docker compose build "$svc"
-          fi
-        done
-
-        if docker image inspect vidp-edge-lang-subtitle:latest >/dev/null 2>&1; then
-          usr=$(docker inspect -f '{% raw %}{{.Config.User}}{% endraw %}' vidp-edge-lang-subtitle:latest)
-          if [ "$usr" != "10001:10001" ]; then
-            docker tag vidp-edge-lang-subtitle:latest vidp-edge-lang-subtitle:base
-            printf "FROM vidp-edge-lang-subtitle:base\nRUN [ -d /opt/hf_cache ] || mv /root/.cache/huggingface /opt/hf_cache && chmod -R a+rX /opt/hf_cache && (id -u vidp >/dev/null 2>&1 || (groupadd -g 10001 vidp && useradd -u 10001 -g vidp -m vidp))\nENV HF_HOME=/opt/hf_cache XDG_CACHE_HOME=/tmp/cache\nUSER 10001:10001\n" | docker build --pull=false -t vidp-edge-lang-subtitle:latest -
-          fi
-        else
-          docker compose build lang-subtitle
-        fi
-
-        if docker image inspect vidp-edge-animal-detect:latest >/dev/null 2>&1; then
-          usr=$(docker inspect -f '{% raw %}{{.Config.User}}{% endraw %}' vidp-edge-animal-detect:latest)
-          if [ "$usr" != "10001:10001" ]; then
-            docker tag vidp-edge-animal-detect:latest vidp-edge-animal-detect:base
-            printf "FROM vidp-edge-animal-detect:base\nRUN id -u vidp >/dev/null 2>&1 || (groupadd -g 10001 vidp && useradd -u 10001 -g vidp -m vidp)\nUSER 10001:10001\n" | docker build --pull=false -t vidp-edge-animal-detect:latest -
-          fi
-        else
-          docker compose build animal-detect
-        fi
-      args:
+    - name: Construire les images Edge (cache Docker, correctifs de dependances appliques)
+      ansible.builtin.command:
+        cmd: docker compose build
         chdir: /opt/vidp-edge
+      when: build_images | default(true) | bool
 
-    - name: Demarrer toute la stack Edge durcie (sans prompt volume)
-      ansible.builtin.shell: |
-        docker rm -f edge-downscale-splitter edge-lang-subtitle edge-animal-detect edge-buffer-sender 2>/dev/null || true
-        docker volume rm -f vidp-edge_edge_tmpfs 2>/dev/null || true
-        docker compose up -d --pull missing --no-build
-      args:
+    - name: Demarrer la stack Edge durcie (les volumes de travail sont conserves)
+      ansible.builtin.command:
+        cmd: docker compose up -d --pull missing --no-build --remove-orphans
         chdir: /opt/vidp-edge

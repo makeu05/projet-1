@@ -113,7 +113,7 @@
         content: |
           server {
               listen 8080;
-              client_max_body_size 100M;
+              client_max_body_size 121M;
           {% if enable_tls | default(false) | bool %}
               return 301 https://$host$request_uri;
           {% else %}
@@ -136,7 +136,7 @@
 
           server {
               listen 8443 ssl;
-              client_max_body_size 100M;
+              client_max_body_size 121M;
 
               ssl_certificate     /etc/nginx/certs/fullchain.pem;
               ssl_certificate_key /etc/nginx/certs/privkey.pem;
@@ -205,6 +205,11 @@
               image: floci/floci:latest
               container_name: vidp-aws-local
               mem_limit: 384m
+              volumes:
+                - floci_data:/app/data
+              environment:
+                - FLOCI_STORAGE_MODE=persistent
+                - FLOCI_STORAGE_PERSISTENT_PATH=/app/data
               restart: unless-stopped
           {% endif %}
 
@@ -218,11 +223,16 @@
               security_opt: ["no-new-privileges:true"]
               mem_limit: 384m
               tmpfs:
-                - /tmp:rw,noexec,nosuid,size=64m
+                - /tmp:rw,noexec,nosuid,size=256m
               env_file:
                 - .env
               volumes:
-                - cloud_queue:/cloud_queue
+                - cloud_tasks:/cloud_queue
+              healthcheck:
+                test: ["CMD", "python3", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=3)"]
+                interval: 10s
+                timeout: 5s
+                retries: 6
               restart: unless-stopped
 
             cloud-ai-dispatcher:
@@ -243,7 +253,7 @@
                 - INTERNAL_TOKEN={{ cloud_internal_token }}
               volumes:
                 - ./src/cloud/ai-worker/dispatcher.py:/app/dispatcher.py:ro
-                - cloud_queue:/cloud_queue
+                - cloud_tasks:/cloud_queue
                 - cloud_ai_work:/data/processed
               restart: unless-stopped
 
@@ -345,12 +355,10 @@
               restart: unless-stopped
 
           volumes:
-            cloud_queue:
-              driver: local
-              driver_opts:
-                type: tmpfs
-                device: tmpfs
-                o: "size=256m,mode=0777,uid=10001,gid=10001"
+            cloud_tasks:
+          {% if use_local_floci | default(false) | bool %}
+            floci_data:
+          {% endif %}
             cloud_ai_work:
               driver: local
               driver_opts:
