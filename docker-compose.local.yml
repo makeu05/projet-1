@@ -40,7 +40,7 @@ services:
       - "prometheus:127.0.0.1"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?definir GRAFANA_ADMIN_PASSWORD dans .env}
     volumes:
       - ./monitoring/grafana-datasource.yml:/etc/grafana/provisioning/datasources/datasource.yml:ro
       - ./monitoring/grafana-dashboards.yml:/etc/grafana/provisioning/dashboards/dashboards.yml:ro
@@ -77,6 +77,7 @@ services:
       - DDB_TABLE=vidp-metadata
       - EDGE_NODE_TOKEN=${VIDP_NODE_TOKEN}
       - ADMIN_TOKEN=${VIDP_ADMIN_TOKEN}
+      - READ_TOKEN=${VIDP_READ_TOKEN}
       - INTERNAL_TOKEN=${VIDP_INTERNAL_TOKEN}
       - ENABLE_ADMIN=true
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-http://localhost:8082}

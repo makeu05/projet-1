@@ -138,11 +138,15 @@ cd vidp-edge
 # 1. Generer les jetons aleatoires locaux (hors Git)
 NODE_TOK=$(openssl rand -hex 24)
 ADMIN_TOK=$(openssl rand -hex 24)
+READ_TOK=$(openssl rand -hex 24)
+GRAF_PASS=$(openssl rand -hex 16)
 INT_TOK=$(openssl rand -hex 24)
 
 cat <<EOF > .env
 VIDP_NODE_TOKEN=${NODE_TOK}
 VIDP_ADMIN_TOKEN=${ADMIN_TOK}
+VIDP_READ_TOKEN=${READ_TOK}
+GRAFANA_ADMIN_PASSWORD=${GRAF_PASS}
 VIDP_INTERNAL_TOKEN=${INT_TOK}
 AWS_ENDPOINT_URL=http://floci:4566
 AWS_DEFAULT_REGION=eu-west-3
@@ -191,8 +195,8 @@ ansible-playbook -i deploy/inventory.aws.ini deploy/cloud.yml --vault-password-f
 
 ## 5. Interfaces, tests `tc` et synthèse des résultats
 
-* **Web Viewer :** `http://localhost:8082`
-* **Grafana (`VidP-Edge Monitoring V2`) :** `http://localhost:3000` (`admin` / `admin`)
+* **Web Viewer :** `http://localhost:8082` (utilisateur au choix, mot de passe `VIDP_READ_TOKEN` dans `.env`, lecture seule)
+* **Grafana (`VidP-Edge Monitoring V2`) :** `http://localhost:3000` (`admin` / `GRAFANA_ADMIN_PASSWORD` dans `.env`)
 * **Prometheus Targets :** `http://localhost:9090/targets` (`8/8` cibles `up`)
 
 ```bash

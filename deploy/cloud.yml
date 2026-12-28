@@ -175,6 +175,7 @@
           DDB_TABLE={{ ddb_table | default('vidp-edge-metadata') }}
           EDGE_NODE_TOKEN={{ cloud_edge_node_token }}
           ADMIN_TOKEN={{ cloud_admin_token }}
+          READ_TOKEN={{ cloud_read_token }}
           INTERNAL_TOKEN={{ cloud_internal_token }}
           ENABLE_ADMIN=true
           ALLOWED_ORIGIN={{ allowed_origin | default('https://' ~ (ansible_host | default('localhost'))) }}

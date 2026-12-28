@@ -15,6 +15,7 @@ DATASET_DIR = Path.home() / "vidp-edge/dataset"
 OUT_DIR = Path.home() / "vidp-edge/monitoring"
 API_URL = "http://localhost:8082/api/segments"
 ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
+READ_TOKEN = os.getenv("VIDP_READ_TOKEN") or ADMIN_TOKEN
 PROM_URL = "http://localhost:9090/api/v1/query"
 RAPL_URL = "http://localhost:9106/metrics"
 EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
@@ -210,7 +211,7 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         edge_cpu_samples.append(prom_query('sum(rate(container_cpu_usage_seconds_total{job="edge-cadvisor",name=~"edge-.*"}[15s]))'))
         cloud_cpu_samples.append(prom_query('sum(rate(container_cpu_usage_seconds_total{job="cloud-cadvisor",name=~"vidp-cloud-.*"}[15s]))'))
 
-        items_now = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+        items_now = json.loads(urllib.request.urlopen(urllib.request.Request(API_URL, headers={"X-Read-Token": READ_TOKEN}), timeout=10).read().decode())["items"]
         cloud_pending = sum(
             1 for it in items_now
             if it.get("analysis") in ("cloud-pending", "cloud-audio-pending") or it.get("status") == "PROCESSING"
@@ -235,17 +236,14 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
     if wan_limit > 0:
         subprocess.run(["ssh", VM_HOST, f"sudo /usr/local/sbin/tc_limit.sh reset {CLOUD_IP} {CLOUD_PORT}"], check=True)
 
-    items = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+    items = json.loads(urllib.request.urlopen(urllib.request.Request(API_URL, headers={"X-Read-Token": READ_TOKEN}), timeout=10).read().decode())["items"]
     visible = len(items)
     clips_sent = sum(1 for it in items if it.get("video_sent"))
     telemetry_only_cnt = sum(1 for it in items if it.get("payload_type") == "TELEMETRY_ONLY")
     offload_audio_cnt = sum(1 for it in items if it.get("payload_type") == "OFFLOAD_AUDIO")
     lost = max(0, emitted - visible - shed)
 
-    e2e_lats = sorted([
-        float(i.get("event_to_cloud_latency_ms", i.get("e2e_latency_ms", 0)))
-        for i in items
-    ])
+    e2e_lats = sorted([float(i.get("e2e_latency_ms", 0)) for i in items])
 
     edge_processing_lats = sorted([
         float(i["edge_done_ts_ms"]) - float(i["event_ts_ms"])

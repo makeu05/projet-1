@@ -1,3 +1,4 @@
+import base64
 import hmac
 import json
 import os
@@ -10,7 +11,7 @@ from typing import Any, Literal, Optional
 import boto3
 from botocore.config import Config
 from botocore.exceptions import ClientError
-from fastapi import FastAPI, File, Form, Header, HTTPException, Response, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -24,6 +25,7 @@ EDGE_NODE_TOKEN = os.getenv("EDGE_NODE_TOKEN", "")
 NODE_TOKENS_RAW = os.getenv("NODE_TOKENS_JSON", "")
 NODE_TOKENS: dict[str, str] = json.loads(NODE_TOKENS_RAW) if NODE_TOKENS_RAW else {}
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN", "")
+READ_TOKEN = os.getenv("READ_TOKEN", "")
 INTERNAL_TOKEN = os.getenv("INTERNAL_TOKEN", "")
 ENABLE_ADMIN = os.getenv("ENABLE_ADMIN", "true").lower() == "true"
 ALLOWED_ORIGIN = os.getenv("ALLOWED_ORIGIN", "http://localhost:8082")
@@ -90,7 +92,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[ALLOWED_ORIGIN] if ALLOWED_ORIGIN != "*" else [],
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["X-Node-Token", "X-Admin-Token", "Content-Type"],
+    allow_headers=["X-Node-Token", "X-Admin-Token", "X-Read-Token", "Authorization", "Content-Type"],
 )
 
 
@@ -311,12 +313,13 @@ async def ingest_segment(
 
         edge_done_ts_ms = validated.edge_done_ts_ms
         edge_to_cloud_ms = (
-            max(0, received_ms - edge_done_ts_ms)
+            received_ms - edge_done_ts_ms
             if edge_done_ts_ms is not None
             else None
         )
 
         first_seen_ms = int(time.time() * 1000)
+        latency_ms = max(0, first_seen_ms - event_ts_ms)
 
         item = {
             **meta,
@@ -334,7 +337,7 @@ async def ingest_segment(
             "edge_to_cloud_latency_ms": edge_to_cloud_ms,
 
             # Compatibilite avec les anciens consommateurs.
-            "e2e_latency_ms": event_to_cloud_ms,
+            "e2e_latency_ms": latency_ms,
         }
         table.put_item(Item=item, ConditionExpression="attribute_not_exists(segment_id)")
 
@@ -386,8 +389,8 @@ async def ingest_segment(
 
     SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
     if init_status == "COMPLETED":
-        E2E_LATENCY.labels(mode=mode).observe(event_to_cloud_ms / 1000.0)
-    return {"status": "stored_meta" if init_status == "PROCESSING" else "stored", "segment_id": segment_id, "e2e_latency_ms": event_to_cloud_ms}
+        E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
+    return {"status": "stored_meta" if init_status == "PROCESSING" else "stored", "segment_id": segment_id, "e2e_latency_ms": latency_ms}
 
 
 @app.post("/api/segments/{segment_id}/media")
@@ -483,7 +486,7 @@ def ingest_telemetry_batch(
         edge_done_ts_ms = validated.edge_done_ts_ms
 
         edge_to_cloud_ms = (
-            max(0, received_ms - edge_done_ts_ms)
+            received_ms - edge_done_ts_ms
             if edge_done_ts_ms is not None
             else None
         )
@@ -598,7 +601,28 @@ def submit_cloud_result(
     return {"status": "updated", "segment_id": res.segment_id, "e2e_latency_ms": latency_ms}
 
 
-@app.get("/api/segments")
+def verify_read_auth(
+    x_read_token: Optional[str] = Header(None),
+    x_admin_token: Optional[str] = Header(None),
+    authorization: Optional[str] = Header(None),
+):
+    if same_token(x_read_token, READ_TOKEN) or same_token(x_admin_token, ADMIN_TOKEN):
+        return
+    if authorization and authorization.lower().startswith("basic "):
+        try:
+            password = base64.b64decode(authorization[6:], validate=True).decode("utf-8").partition(":")[2]
+        except ValueError:
+            password = ""
+        if same_token(password, READ_TOKEN):
+            return
+    raise HTTPException(
+        status_code=401,
+        detail="Authentication required",
+        headers={"WWW-Authenticate": 'Basic realm="VidP-Edge"'},
+    )
+
+
+@app.get("/api/segments", dependencies=[Depends(verify_read_auth)])
 def list_segments():
     raw_items = []
     try:
@@ -646,7 +670,7 @@ def delete_all_segments(x_admin_token: Optional[str] = Header(None)):
     return {"deleted": deleted}
 
 
-@app.get("/api/media/{key:path}")
+@app.get("/api/media/{key:path}", dependencies=[Depends(verify_read_auth)])
 def get_media(key: str):
     if ".." in key or not ALLOWED_MEDIA_KEY_RE.match(key):
         raise HTTPException(status_code=400, detail="Invalid media key")

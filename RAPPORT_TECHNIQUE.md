@@ -17,10 +17,11 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
   * `03_edge_first_free (360p)` : **`1,746 Mo`** (`224` pkts) contre **`8,888 Mo`** (`3 438` pkts) en `02_cloud_only_5mbit` (**`-80,4 %` octets**, **`-93,5 %` paquets**).
   * `08_edge_first_5mbit (360p)` : **`1,772 Mo`** (`749` pkts), soit **`-80,1 %` octets** et **`-78,2 %` paquets** à débit identique.
   * `05_adaptive_5mbit_0pct (360p+480p)` : **`2,790 Mo`** (`1 122` pkts), soit **`-68,6 %` octets** et **`-67,4 %` paquets**.
+* **Latence à `5 Mbit/s` :** le `cloud-only` reste environ deux fois plus rapide (`p50` `12,3 s` contre `23,3 s` en adaptatif, écart significatif à `95 %`). L'hybride réduit le volume envoyé **au prix de la latence**.
 * **Résilience et intégrité :** `0` perte, `0` échec, `0` délestage sur les `400` segments. En coupure WAN de `120 s` (`07_wan_cut_2min`), `max_backlog = 18` et reprise médiane en **`12,1 s`**, avec envoi prioritaire Voie 1 (métadonnées et miniatures `< 25 Ko`) avant Voie 2 (`.mp4`). Résilience validée face à `SIGKILL` sous `5 Mbit/s` (`SQLITE_INTEGRITY: ok`, `4/4` segments), quarantaine des fichiers corrompus (`done/failed/`) et délestage disque atomique (`SHED` -> `COMPLETED / NONE / media_shed`).
-* **Efficacité énergétique (`Intel RAPL`) et Bonus Énergie :**
-  * À `5 Mbit/s`, `05_adaptive_5mbit_0pct` consomme **`854,2 J`** nets (médiane) contre **`1 155,5 J`** en `02_cloud_only_5mbit` (**`-26,1 %`**) et **`1 559,9 J`** en `08_edge_first_5mbit` (**`-45,2 %`**), à latence identique à `edge-first` (`delta = +41 ms`, non significatif).
-  * En ablation (`timeouts: 0`), `C_360p_frugal` (Silero VAD + *motion skip* `2.0` + `360p`) évite **`30,0 %`** d'inférences YOLO, réduit la latence **`p95` de `57,5 %`** (`34,6 s` vs `81,4 s`), réduit l'énergie nette RAPL de **`73,4 %`** (`829,3 J` vs `3 119,1 J`, et **`-76,8 %`** à `480p`) tout en **supprimant une hallucination Whisper** sur le silence pur (`100 %` de justesse réelle sur la vérité terrain).
+* **Énergie (`Intel RAPL`) :**
+  * À `5 Mbit/s`, les énergies nettes médianes sont `854 J` (adaptatif), `1 156 J` (`cloud-only`) et `1 560 J` (`edge-first`), mais la dispersion entre répétitions (`560` à `1 794 J`, plages qui se recouvrent) **ne permet pas de conclure** à une différence entre modes. Edge et Cloud partagent le même processeur physique.
+  * En ablation (une seule répétition, `timeouts: 0`), `C_360p_frugal` évite `30 %` des inférences YOLO, avec un `p95` de `34,6 s` contre `81,4 s` et `829 J` nets contre `3 119 J`. Sur `10` segments, il s'accorde avec la référence `A` à `100 %` pour les animaux et à `90 %` pour la parole et la langue.
 
 ---
 
@@ -42,7 +43,7 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 | Actif / Risque | Mesure appliquée et vérifiée |
 | :--- | :--- |
 | **Credentials AWS** | Zéro clé AWS sur l'Edge. IAM Instance Profile optionnel (IMDSv2 strict) ou clés limitées au Cloud. |
-| **Authentification API** | `X-Node-Token` (support `NODE_TOKENS_JSON` par `node_id`), `X-Admin-Token` (`DELETE`), `X-Internal-Token` (`/internal/cloud_result`), `hmac.compare_digest` (`401`/`403` vérifiés). |
+| **Authentification API** | `X-Node-Token` (support `NODE_TOKENS_JSON` par `node_id`), `X-Admin-Token` (`DELETE`), `X-Internal-Token` (`/internal/cloud_result`), lecture (`GET /api/segments`, `/api/media`) par `X-Read-Token` dédié (ou HTTP Basic avec `VIDP_READ_TOKEN`, ou `X-Admin-Token`), `hmac.compare_digest`. |
 | **Validation & DoS** | Port `8000` lié à `127.0.0.1` (Edge -> `8000` retourne `000`), Pydantic `extra="forbid"` (`400` sur champ injecté), upload streaming borné (`100M` / `413`), whitelist S3 + `nosniff` (`404` sur traversal). |
 | **Interface Web** | Échappement DOM strict (`esc()`) contre XSS stocké, CORS restreint. |
 | **Privilèges système** | Conteneurs applicatifs en `UID 10001:10001` (`101:101` Nginx), `read_only: true`, `cap_drop: ["ALL"]`, `no-new-privileges: true` ; scripts `tc` dans `/usr/local/sbin/` (`root:root`, `0755`) avec `sudoers` restreint et filet `systemd-run`. |
@@ -77,9 +78,9 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 *\*Anomalie documentée et non effacée du CSV brut : sur `run_id=3` de `03_edge_first_free`, le compteur RAPL a subi un reset/saut matériel (`106 989,5 J` sur `78,1 s` = `1 369,26 W`, physiquement impossible sur CPU portable) accompagné d'un saut d'horloge murale de `434 849 ms` sur les 2 segments `TELEMETRY_ONLY`. Un garde-fou `> 250 W` a été ajouté ensuite dans `monitoring/rapl-exporter/exporter.py`.*
 
 **Tests bootstrap significatifs (`analyze_bench.py --compare`, `n=50`) :**
-* `02_cloud_only_5mbit - 08_edge_first_5mbit` : `-11 082 ms`, `IC95 [-13 528 ; -7 711]` (significatif).
-* `02_cloud_only_5mbit - 05_adaptive_5mbit_0pct` : `-11 042 ms`, `IC95 [-13 332 ; -9 244]` (significatif).
-* `08_edge_first_5mbit - 05_adaptive_5mbit_0pct` : `+41 ms`, `IC95 [-3 672 ; 2 428]` (pas de preuve d'écart en latence, mais `adaptive` économise `45,2 %` d'énergie nette RAPL grâce à `OFFLOAD_AUDIO` tandis qu'`edge-first` économise `36,5 %` d'octets WAN de plus).
+* `02_cloud_only_5mbit - 08_edge_first_5mbit` : `-11 082 ms`, `IC95 [-13 528 ; -7 711]` (significatif : `cloud-only` est plus rapide).
+* `02_cloud_only_5mbit - 05_adaptive_5mbit_0pct` : `-11 042 ms`, `IC95 [-13 332 ; -9 244]` (significatif : `cloud-only` est plus rapide).
+* `08_edge_first_5mbit - 05_adaptive_5mbit_0pct` : `+41 ms`, `IC95 [-3 672 ; 2 428]` (pas de preuve d'écart en latence). `edge-first` envoie `36,5 %` d'octets en moins ; la différence d'énergie n'est pas concluante.
 * `04_adaptive_free - 03_edge_first_free` : `+2 932 ms`, `IC95 [392 ; 5 735]` (significatif).
 
 ### 5.2 Campagne d'ablation qualité et énergie (`monitoring/ablation_summary.csv`, `idle_p20 = 10,56 W`, `timeouts = 0`)
@@ -90,7 +91,7 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 | `B_480p_frugal` | `480p` | `2.0` / `True` | 70 / 30 (30,0 %) | 29 873 / 42 162 / 43 359 | 2,304 / 237 | 1 556,4 / **723,8 (-76,8 %)** | 78,8 s | **100 %** / 90 %* / 90 %* |
 | `C_360p_frugal` | `360p` | `2.0` / `True` | 70 / 30 (30,0 %) | **21 905 / 34 561 / 35 769** | **1,747 / 230** | **1 472,3** / 829,3 (-73,4 %) | **60,9 s** | **100 %** / 90 %* / 90 %* |
 
-*\*L'écart de 10 % (`calm_forest_sim.mp4#000`) est une amélioration réelle : sans VAD (`A_480p_full`), Whisper inventait de la parole (`sp=True, lg=en`) sur du silence pur (`anullsrc`). `B` et `C` atteignent `100 %` de justesse par rapport à la vérité terrain.*
+*\*Le seul écart est `calm_forest_sim.mp4#000` : sans VAD, `A` détecte de la parole (`en`) sur une piste silencieuse (`anullsrc`), pas `B` ni `C`. Aucune annotation manuelle de vérité terrain n'a été faite sur l'ensemble du dataset : les pourcentages mesurent l'accord avec `A`, pas la justesse.*
 
 ---
 
@@ -102,3 +103,4 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 4. **Délestage `SHED` post-Voie 1 :** si un `.mp4` est délesté *après* que sa Voie 1 a déjà été acquittée, le Cloud n'est pas encore notifié rétroactivement.
 5. **Vulnérabilités d'images de base amont :** `python-multipart` est corrigé (`0.0.30`), mais des CVE OS amont persistent dans `debian:13` (`64 HIGH, 0 CRITICAL` sur `api-aggregator`) et `ffmpeg 8.1.3-r0` Alpine (`CVE-2026-135736` CRITICAL).
 6. **Horodatage `ingest_segment` :** le diff du 23 déc. place `event_to_cloud_ms` juste avant les uploads S3/DDB ; en production, la visibilité finale reste mesurée après persistance durable dans Voie 2 et `cloud_result`.
+7. **Transport HTTP en local :** la séparation des rôles (lecture `VIDP_READ_TOKEN` vs admin `VIDP_ADMIN_TOKEN`) est appliquée, mais en local les jetons transitent en HTTP clair (TLS 1.2/1.3 uniquement dans le déploiement EC2 `deploy/cloud.yml`, à compléter par `READ_TOKEN` lors de la bascule AWS).

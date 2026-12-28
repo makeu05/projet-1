@@ -12,6 +12,7 @@ DATASET_DIR = Path.home() / "vidp-edge/dataset"
 VM_HOST = "belva@192.168.122.32"
 API_URL = "http://localhost:8082/api/segments"
 ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
+READ_TOKEN = os.getenv("VIDP_READ_TOKEN") or ADMIN_TOKEN
 EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
 MAX_PER_CAT = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 
@@ -58,14 +59,14 @@ while True:
         if line.startswith("vidp_edge_buffer_backlog "):
             backlog = int(float(line.split()[1]))
 
-    items_now = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+    items_now = json.loads(urllib.request.urlopen(urllib.request.Request(API_URL, headers={"X-Read-Token": READ_TOKEN}), timeout=10).read().decode())["items"]
     cloud_pending = sum(1 for it in items_now if it.get("analysis") in ("cloud-pending", "cloud-audio-pending") or it.get("status") == "PROCESSING")
     if pending_files == 0 and backlog == 0 and cloud_pending == 0 and len(items_now) > 0:
         break
     print(f"   ... en cours (fichiers={pending_files}, backlog={backlog}, cloud_proc={cloud_pending})")
     time.sleep(4)
 
-items = json.loads(urllib.request.urlopen(API_URL, timeout=10).read().decode())["items"]
+items = json.loads(urllib.request.urlopen(urllib.request.Request(API_URL, headers={"X-Read-Token": READ_TOKEN}), timeout=10).read().decode())["items"]
 
 stats = defaultdict(lambda: {"segs": 0, "with_animal": 0, "with_speech": 0, "video_sent": 0, "offload": 0, "langs": set(), "animals": set(), "lats": []})
 for s in items:
