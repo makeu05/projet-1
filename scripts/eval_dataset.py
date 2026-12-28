@@ -9,11 +9,11 @@ from collections import defaultdict
 from pathlib import Path
 
 DATASET_DIR = Path.home() / "vidp-edge/dataset"
-VM_HOST = "belva@192.168.122.32"
+VM_HOST = os.getenv("VIDP_VM_HOST", "belva@192.168.122.32")
 API_URL = "http://localhost:8082/api/segments"
 ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
 READ_TOKEN = os.getenv("VIDP_READ_TOKEN") or ADMIN_TOKEN
-EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
+EDGE_METRICS_URL = f"http://{VM_HOST.split('@')[-1]}:9105/metrics"
 MAX_PER_CAT = int(sys.argv[1]) if len(sys.argv) > 1 else 2
 
 if not ADMIN_TOKEN:

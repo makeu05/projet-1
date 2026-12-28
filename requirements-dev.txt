@@ -1,0 +1,8 @@
+-r cloud/api-aggregator/requirements.txt
+-r edge/buffer-sender/requirements.txt
+pytest
+httpx
+moto[server]
+numpy
+opencv-python-headless
+onnxruntime

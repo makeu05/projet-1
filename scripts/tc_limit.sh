@@ -7,6 +7,13 @@ CLOUD_PORT="${3:-8082}"
 DELAY_MS="${4:-0}"
 LOSS_PCT="${5:-0}"
 
+die() { echo "[tc] $1" >&2; exit 2; }
+[[ "$ACTION" == "reset" || "$ACTION" =~ ^[0-9]{1,5}$ ]] || die "debit invalide"
+[[ "$CLOUD_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || die "adresse IPv4 invalide"
+[[ "$CLOUD_PORT" =~ ^[0-9]{1,5}$ ]] || die "port invalide"
+[[ "$DELAY_MS" =~ ^[0-9]{1,5}$ ]] || die "delai invalide"
+[[ "$LOSS_PCT" =~ ^[0-9]{1,2}(\.[0-9]+)?$ ]] || die "perte invalide"
+
 IFACE=$(ip route get "$CLOUD_IP" | awk '{for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1); exit}}')
 
 if [[ "$ACTION" == "reset" ]]; then

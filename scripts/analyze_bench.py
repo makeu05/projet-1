@@ -58,11 +58,11 @@ if __name__ == "__main__":
     d = load(a.csv, a.col)
     p50 = lambda v: pct(v, 0.5)
     print(f"Metrique : {a.col}")
-    print(f"{'scenario':24}{'n':>4}{'p50 ms':>9}{'IC95 p50':>22}{'p95':>9}{'max':>9}")
+    print(f"{'scenario':24}{'n':>4}{'p50 ms':>9}{'IC95 p50':>22}{'p95':>9}{'p99':>9}{'max':>9}")
     for sc in sorted(d):
         v = flat(d[sc])
         lo, hi = boot(d[sc], p50)
-        print(f"{sc:24}{len(v):>4}{p50(v):>9.0f}{f'[{lo:.0f} ; {hi:.0f}]':>22}{pct(v,0.95):>9.0f}{max(v):>9.0f}")
+        print(f"{sc:24}{len(v):>4}{p50(v):>9.0f}{f'[{lo:.0f} ; {hi:.0f}]':>22}{pct(v,0.95):>9.0f}{pct(v,0.99):>9.0f}{max(v):>9.0f}")
     if a.compare:
         A, B = a.compare
         lo, hi = boot_diff(d[A], d[B], p50)

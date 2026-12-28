@@ -39,6 +39,10 @@ ANALYSIS_TIMEOUT_S = float(os.getenv("ANALYSIS_TIMEOUT_S", "45.0"))
 CONF_THRES = float(os.getenv("CONF_THRES", "0.50"))
 
 LOW_MBPS, HIGH_MBPS = 6.0, 9.0
+# Reponses passageres : on reessaie sans jamais abandonner (jeton a corriger,
+# limitation de debit, panne S3/DynamoDB cote Cloud...).
+TRANSIENT_HTTP = {401, 403, 408, 425, 429}
+MAX_SOURCE_NAME = 128  # limite de validation de l'API Cloud
 
 for p in (DB_PATH.parent, CLIPS_DIR, PROCESSED, POLICY_FILE.parent):
     p.mkdir(parents=True, exist_ok=True)
@@ -53,6 +57,7 @@ MEDIA_SENT_COUNTER = Counter("vidp_edge_media_sent_total", "Clips MP4 Voie 2 env
 BATCH_COUNTER = Counter("vidp_edge_batches_sent_total", "Micro-batches TELEMETRY_ONLY envoyes")
 OFFLOAD_COUNTER = Counter("vidp_edge_offload_audio_total", "Segments avec audio deporte vers Cloud")
 SHED_COUNTER = Counter("vidp_edge_shed_total", "Clips abandonnes par protection disque")
+DISK_GAUGE = Gauge("vidp_edge_buffer_disk_bytes", "Occupation disque du buffer Edge")
 REJECTED_COUNTER = Counter("vidp_edge_rejected_total", "Segments rejetes (4xx/409/MAX_ATTEMPTS)")
 ERR_COUNTER = Counter("vidp_edge_send_errors_total", "Echecs reseau WAN")
 BYTES_COUNTER = Counter("vidp_edge_bytes_sent_total", "Octets applicatifs envoyes")
@@ -105,6 +110,22 @@ last_switch = 0.0
 _cpu_prev = None
 
 
+def is_transient(code: int) -> bool:
+    return code >= 500 or code in TRANSIENT_HTTP
+
+
+def is_permanent_reject(code: int) -> bool:
+    return 400 <= code < 500 and code not in TRANSIENT_HTTP
+
+
+def defer(seg_id: str, attempts: int):
+    """Repousse un envoi (backoff plafonne) sans jamais le marquer FAILED."""
+    delay = backoff_delay(min(attempts + 1, 6))
+    conn.execute("UPDATE queue SET attempts=attempts+1, next_retry_ts=? WHERE segment_id=?",
+                 (time.time() + delay, seg_id))
+    conn.commit()
+
+
 def backoff_delay(n: int) -> float:
     return min(60.0, float(2 ** min(n, 6))) * random.uniform(0.5, 1.5)
 
@@ -133,9 +154,11 @@ def read_cpu_pct() -> float:
 
 
 def persist_to_disk(src_path: str, dest_name: str) -> str:
-    if not src_path or not Path(src_path).exists():
+    if not src_path:
         return ""
     dest = CLIPS_DIR / dest_name
+    if not Path(src_path).exists():
+        return str(dest) if dest.exists() else ""
     if str(Path(src_path)) == str(dest):
         return str(dest)
     tmp = CLIPS_DIR / (dest_name + ".tmp")
@@ -148,6 +171,7 @@ def persist_to_disk(src_path: str, dest_name: str) -> str:
 def update_governor(total_backlog: int):
     global low_streak, last_switch
     atomic_write_text(WAN_STATE_FILE, json.dumps({
+        "ts": time.time(),
         "wan_up": wan_is_up,
         "bw_measured": bw_measured,
         "wan_bw_mbps": round(last_upload_mbps, 2),
@@ -253,9 +277,11 @@ def enforce_disk_budget():
             if obj.get("analysis") == "ok":
                 obj["analysis"] = "media_shed"
             new_pjson = json.dumps(obj)
-        shed_notify = "PENDING" if meta_st == "SENT" else "NONE"
+        # Outbox : toujours notifier. Si l'accuse de la Voie 1 a ete perdu, le Cloud
+        # peut deja attendre ce clip ; l'endpoint /shed est idempotent.
+        shed_notify = "PENDING"
         conn.execute(
-            "UPDATE queue SET media_status='SHED', shed_notify_status=?, video_path='', payload_json=? WHERE segment_id=?",
+            "UPDATE queue SET media_status='SHED', shed_notify_status=?, video_path='', payload_json=?, next_retry_ts=0 WHERE segment_id=?",
             (shed_notify, new_pjson, seg_id),
         )
         conn.commit()
@@ -272,7 +298,7 @@ def ingest_ready_files():
         seg_id = m["segment_id"]
         payload = {
             "segment_id": seg_id,
-            "source_name": m.get("source_name", ""),
+            "source_name": m.get("source_name", "")[-MAX_SOURCE_NAME:],
             "node_id": NODE_ID,
             "mode": MODE,
             "payload_type": "CLOUD_RAW",
@@ -331,7 +357,7 @@ def ingest_ready_files():
 
         payload = {
             "segment_id": seg_id,
-            "source_name": m.get("source_name", ""),
+            "source_name": m.get("source_name", "")[-MAX_SOURCE_NAME:],
             "node_id": NODE_ID,
             "mode": MODE,
             "payload_type": ptype,
@@ -370,14 +396,16 @@ def ingest_ready_files():
         split_f.unlink(missing_ok=True)
 
 
-def update_gauges():
+def update_gauges(run_governor: bool = True):
     m_cnt = conn.execute("SELECT COUNT(*) FROM queue WHERE meta_status='PENDING'").fetchone()[0]
     v_cnt = conn.execute("SELECT COUNT(*) FROM queue WHERE media_status='PENDING'").fetchone()[0]
     tot = m_cnt + v_cnt
     META_BACKLOG_GAUGE.set(m_cnt)
     MEDIA_BACKLOG_GAUGE.set(v_cnt)
     BACKLOG_GAUGE.set(tot)
-    update_governor(tot)
+    DISK_GAUGE.set(buffer_disk_bytes())
+    if run_governor:
+        update_governor(tot)
     return m_cnt, v_cnt
 
 
@@ -394,8 +422,7 @@ def mark_meta_retry_or_fail(seg_id: str, attempts: int):
 def mark_media_retry_or_fail(seg_id: str, attempts: int, video_path: str):
     if attempts + 1 >= MAX_ATTEMPTS:
         conn.execute("UPDATE queue SET media_status='FAILED', attempts=attempts+1 WHERE segment_id=?", (seg_id,))
-        if video_path:
-            Path(video_path).unlink(missing_ok=True)
+        print(f"[sender] Media {seg_id} en echec, fichier conserve : {video_path}", flush=True)
         REJECTED_COUNTER.inc()
     else:
         delay = backoff_delay(attempts + 1)
@@ -433,7 +460,7 @@ def flush_telemetry_batch():
             timeout=(10, 30),
             verify=TLS_VERIFY,
         )
-        if 400 <= resp.status_code < 500 and resp.status_code != 429:
+        if is_permanent_reject(resp.status_code):
             if len(rows) == 1:
                 st = "CONFLICT" if resp.status_code == 409 else "REJECTED"
                 conn.execute("UPDATE queue SET meta_status=? WHERE segment_id=?", (st, rows[0][0]))
@@ -446,12 +473,14 @@ def flush_telemetry_batch():
                     if r1.status_code == 409:
                         conn.execute("UPDATE queue SET meta_status='CONFLICT' WHERE segment_id=?", (seg_id,))
                         REJECTED_COUNTER.inc()
-                    elif 400 <= r1.status_code < 500:
+                    elif is_permanent_reject(r1.status_code):
                         conn.execute("UPDATE queue SET meta_status='REJECTED' WHERE segment_id=?", (seg_id,))
                         REJECTED_COUNTER.inc()
                     elif r1.ok:
                         conn.execute("UPDATE queue SET meta_status='SENT' WHERE segment_id=?", (seg_id,))
                         SENT_COUNTER.inc()
+                    else:
+                        defer(seg_id, att)
                 conn.commit()
             return True
 
@@ -461,11 +490,14 @@ def flush_telemetry_batch():
         BYTES_COUNTER.inc(body_bytes)
         if MODE != "cloud-only" and total_raw > body_bytes:
             BYTES_SAVED_COUNTER.inc(total_raw - body_bytes)
-        SENT_COUNTER.inc(len(rows))
+        conflict_ids = set(resp.json().get("conflict_ids", []))
+        SENT_COUNTER.inc(len(rows) - len(conflict_ids))
+        REJECTED_COUNTER.inc(len(conflict_ids))
         BATCH_COUNTER.inc()
 
         for seg_id, *_ in rows:
-            conn.execute("UPDATE queue SET meta_status='SENT' WHERE segment_id=?", (seg_id,))
+            status = "CONFLICT" if seg_id in conflict_ids else "SENT"
+            conn.execute("UPDATE queue SET meta_status=? WHERE segment_id=?", (status, seg_id))
         conn.commit()
         print(f"[sender] Voie 1 BATCH TELEMETRY_ONLY ({len(rows)} segs, {body_bytes} B)", flush=True)
         return True
@@ -474,6 +506,12 @@ def flush_telemetry_batch():
         WAN_UP_GAUGE.set(0)
         ERR_COUNTER.inc()
         print(f"[sender] WAN indispo sur batch: {e}", flush=True)
+        return False
+    except requests.HTTPError as e:
+        for seg_id, _, _, att, _ in rows:
+            defer(seg_id, att)
+        ERR_COUNTER.inc()
+        print(f"[sender] Cloud indisponible sur batch (reessai): {e}", flush=True)
         return False
     except Exception as e:
         for seg_id, _, _, att, _ in rows:
@@ -539,7 +577,7 @@ def flush_voie1_events():
                 print(f"[sender] Voie 1 Conflit 409 : {seg_id}", flush=True)
                 continue
 
-            if 400 <= resp.status_code < 500 and resp.status_code != 429:
+            if is_permanent_reject(resp.status_code):
                 conn.execute("UPDATE queue SET meta_status='REJECTED' WHERE segment_id=?", (seg_id,))
                 conn.commit()
                 REJECTED_COUNTER.inc()
@@ -570,12 +608,23 @@ def flush_voie1_events():
             print(f"[sender] Voie 1 ({ptype}) {seg_id} -> {resp.json().get('status')} ({sent_bytes} B)", flush=True)
             time.sleep(0.05)
 
+        except requests.ReadTimeout as e:
+            # Lien trop lent pour cet envoi : le differer pour ne pas bloquer les suivants.
+            defer(seg_id, attempts)
+            ERR_COUNTER.inc()
+            print(f"[sender] Delai depasse Voie 1 ({seg_id}): {e}", flush=True)
+            break
         except (requests.ConnectionError, requests.Timeout) as e:
             wan_is_up = 0
             WAN_UP_GAUGE.set(0)
             ERR_COUNTER.inc()
             print(f"[sender] WAN indisponible Voie 1 ({seg_id}): {e}", flush=True)
             break
+        except requests.HTTPError as e:
+            defer(seg_id, attempts)
+            ERR_COUNTER.inc()
+            print(f"[sender] Cloud indisponible Voie 1 ({seg_id}), reessai: {e}", flush=True)
+            continue
         except Exception as e:
             mark_meta_retry_or_fail(seg_id, attempts)
             ERR_COUNTER.inc()
@@ -591,7 +640,9 @@ def flush_voie1_events():
 
 def flush_voie2_media():
     global last_upload_mbps, bw_measured, wan_is_up
-    pending_meta = conn.execute("SELECT COUNT(*) FROM queue WHERE meta_status='PENDING'").fetchone()[0]
+    pending_meta = conn.execute(
+        "SELECT COUNT(*) FROM queue WHERE meta_status='PENDING' AND next_retry_ts <= ?", (time.time(),)
+    ).fetchone()[0]
     if pending_meta > 0:
         return
 
@@ -632,7 +683,13 @@ def flush_voie2_media():
             REJECTED_COUNTER.inc()
             return
 
-        if 400 <= resp.status_code < 500 and resp.status_code != 429:
+        if resp.status_code == 404 and attempts < MAX_ATTEMPTS:
+            # Metadonnees perdues cote Cloud : renvoyer la Voie 1 puis le clip.
+            conn.execute("UPDATE queue SET meta_status='PENDING' WHERE segment_id=?", (seg_id,))
+            defer(seg_id, attempts)
+            return
+
+        if is_permanent_reject(resp.status_code):
             conn.execute("UPDATE queue SET media_status='REJECTED' WHERE segment_id=?", (seg_id,))
             conn.commit()
             REJECTED_COUNTER.inc()
@@ -662,22 +719,23 @@ def flush_voie2_media():
         WAN_UP_GAUGE.set(0)
         ERR_COUNTER.inc()
         print(f"[sender] WAN indisponible Voie 2 ({seg_id}): {e}", flush=True)
+        if isinstance(e, requests.ReadTimeout):
+            defer(seg_id, attempts)
+    except requests.HTTPError as e:
+        defer(seg_id, attempts)
+        ERR_COUNTER.inc()
+        print(f"[sender] Cloud indisponible Voie 2 ({seg_id}), reessai: {e}", flush=True)
     except Exception as e:
         mark_media_retry_or_fail(seg_id, attempts, video_path)
         ERR_COUNTER.inc()
         print(f"[sender] Erreur Voie 2 {seg_id}: {e}", flush=True)
 
 
-WAN_UP_GAUGE.set(1)
-TARGET_RES_GAUGE.set(480 if MODE == "adaptive-hybrid" else 360)
-start_http_server(9105)
-print(f"[sender] Demarre V2 mode={MODE} selective={SELECTIVE_TRANSFER}", flush=True)
-
 def flush_shed_notifications():
     global wan_is_up
     rows = conn.execute(
         "SELECT segment_id, payload_json, attempts FROM queue "
-        "WHERE shed_notify_status='PENDING' AND next_retry_ts <= ? ORDER BY event_ts_ms ASC LIMIT 5",
+        "WHERE shed_notify_status='PENDING' AND meta_status='SENT' AND next_retry_ts <= ? ORDER BY event_ts_ms ASC LIMIT 5",
         (time.time(),),
     ).fetchall()
     for seg_id, pjson, attempts in rows:
@@ -690,6 +748,11 @@ def flush_shed_notifications():
                 timeout=(10, 15),
                 verify=TLS_VERIFY,
             )
+            if resp.status_code == 404 and attempts < MAX_ATTEMPTS:
+                # Le Cloud a perdu les metadonnees : les renvoyer avant de notifier.
+                conn.execute("UPDATE queue SET meta_status='PENDING' WHERE segment_id=?", (seg_id,))
+                defer(seg_id, attempts)
+                continue
             if resp.status_code in (200, 404, 409):
                 conn.execute("UPDATE queue SET shed_notify_status='SENT' WHERE segment_id=?", (seg_id,))
                 conn.commit()
@@ -711,13 +774,22 @@ def flush_shed_notifications():
             print(f"[sender] Erreur notif SHED {seg_id}: {e}", flush=True)
 
 
-while True:
-    ingest_ready_files()
-    enforce_disk_budget()
-    update_gauges()
-    flush_shed_notifications()
-    flush_voie1_events()
-    flush_telemetry_batch()
-    flush_voie2_media()
-    update_gauges()
-    time.sleep(0.5)
+def main_loop():
+    while True:
+        ingest_ready_files()
+        enforce_disk_budget()
+        update_gauges()
+        flush_shed_notifications()
+        flush_voie1_events()
+        flush_telemetry_batch()
+        flush_voie2_media()
+        update_gauges(run_governor=False)
+        time.sleep(0.5)
+
+
+if __name__ == "__main__":
+    WAN_UP_GAUGE.set(1)
+    TARGET_RES_GAUGE.set(480 if MODE == "adaptive-hybrid" else 360)
+    start_http_server(9105)
+    print(f"[sender] Demarre V2 mode={MODE} selective={SELECTIVE_TRANSFER}", flush=True)
+    main_loop()

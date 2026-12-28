@@ -4,13 +4,14 @@ import csv
 import json
 import os
 import random
+import shlex
 import subprocess
 import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
 
-VM_HOST = "belva@192.168.122.32"
+VM_HOST = os.getenv("VIDP_VM_HOST", "belva@192.168.122.32")
 DATASET_DIR = Path.home() / "vidp-edge/dataset"
 OUT_DIR = Path.home() / "vidp-edge/monitoring"
 API_URL = "http://localhost:8082/api/segments"
@@ -18,8 +19,8 @@ ADMIN_TOKEN = os.getenv("VIDP_ADMIN_TOKEN") or os.getenv("ADMIN_TOKEN", "")
 READ_TOKEN = os.getenv("VIDP_READ_TOKEN") or ADMIN_TOKEN
 PROM_URL = "http://localhost:9090/api/v1/query"
 RAPL_URL = "http://localhost:9106/metrics"
-EDGE_METRICS_URL = "http://192.168.122.32:9105/metrics"
-CLOUD_IP = "192.168.122.1"
+EDGE_METRICS_URL = f"http://{VM_HOST.split('@')[-1]}:9105/metrics"
+CLOUD_IP = os.getenv("VIDP_CLOUD_IP", "192.168.122.1")
 CLOUD_PORT = 8082
 
 if not ADMIN_TOKEN:
@@ -189,7 +190,7 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
     for idx, (cat, vpath) in enumerate(suite):
         rname = f"r{run_id}__{name}__{cat}__{vpath.name}"
         subprocess.run(["scp", "-q", str(vpath), f"{VM_HOST}:/tmp/{rname}"], check=True)
-        subprocess.run(["ssh", VM_HOST, f"mv /tmp/{rname} /opt/vidp-edge/data/inbox/"], check=True)
+        subprocess.run(["ssh", VM_HOST, f"mv {shlex.quote('/tmp/' + rname)} /opt/vidp-edge/data/inbox/"], check=True)
         if stagger_sec > 0 and idx < len(suite) - 1:
             time.sleep(stagger_sec)
 
@@ -241,7 +242,8 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
     clips_sent = sum(1 for it in items if it.get("video_sent"))
     telemetry_only_cnt = sum(1 for it in items if it.get("payload_type") == "TELEMETRY_ONLY")
     offload_audio_cnt = sum(1 for it in items if it.get("payload_type") == "OFFLOAD_AUDIO")
-    lost = max(0, emitted - visible - shed)
+    # Un segment deleste reste visible (metadonnees) : ne pas le deduire deux fois.
+    lost = max(0, emitted - visible)
 
     e2e_lats = sorted([float(i.get("e2e_latency_ms", 0)) for i in items])
 
@@ -293,6 +295,7 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         "first_seen_p95_ms": percentile(fs_lats, 0.95),
         "p50_ms": percentile(e2e_lats, 0.50),
         "p95_ms": percentile(e2e_lats, 0.95),
+        "p99_ms": percentile(e2e_lats, 0.99),
         "max_ms": round(max(e2e_lats) if e2e_lats else 0.0, 1),
 
         # Mesure complémentaire, traitement Edge terminé vers Cloud.
@@ -317,6 +320,9 @@ def run_scenario(run_id: int, name: str, mode: str, suite: list[tuple[str, Path]
         "host_rapl_raw_j": round(raw_j, 1),
         "host_rapl_watts": round(avg_watts, 2),
         "host_rapl_net_j": round(net_j, 1),
+        "host_net_j_per_result": round(net_j / visible, 1) if visible else 0.0,
+        # Une latence superieure a la duree du run signale un saut d'horloge : run a ecarter.
+        "clock_suspect": bool(e2e_lats and e2e_lats[-1] > dt * 1000),
         "duration_s": round(dt, 1),
     }
     print(f"[result] {summary}")

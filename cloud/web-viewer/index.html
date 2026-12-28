@@ -73,7 +73,7 @@
            </video>`;
       } else if (thumbUrl) {
         mediaHtml = `<img class="thumb" src="${esc(thumbUrl)}" alt="Miniature Voie 1" />
-                     <div class="meta"><em>Miniature Voie 1 recue (video complete en attente Voie 2)</em></div>`;
+                     <div class="meta"><em>${s.media_status === "SHED" ? "Clip delesté par l'Edge (disque plein) : miniature seule" : "Miniature Voie 1 recue (video complete en attente Voie 2)"}</em></div>`;
       } else {
         mediaHtml = `<div class="meta"><em>Telemetrie seule (aucun extrait video envoye)</em></div>`;
       }
@@ -90,7 +90,7 @@
           ${videoUrl ? `<a class="btn" href="${esc(videoUrl)}" download="${esc(s.segment_id)}.mp4">Telecharger video</a>` : ""}
           ${vttUrl ? `<a class="btn" href="${esc(vttUrl)}" download="${esc(s.segment_id)}.vtt">Telecharger .vtt</a>` : ""}
         </div>
-        <div class="meta">Noeud: ${esc(s.node_id)} | Type: ${esc(s.payload_type || "FULL_EVENT")} | Latence E2E: <b>${Number(s.e2e_latency_ms || 0)} ms</b></div>
+        <div class="meta">Noeud: ${esc(s.node_id)} | Type: ${esc(s.payload_type || "FULL_EVENT")} | Latence E2E: <b>${isProcessing ? "en cours" : Number(s.e2e_latency_ms || 0) + " ms"}</b></div>
       `;
     }
 

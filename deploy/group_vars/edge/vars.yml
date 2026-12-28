@@ -5,4 +5,6 @@ cloud_api_url: "{{ cloud_scheme | default('http') }}://{{ cloud_ip }}:{{ cloud_p
 node_id: "edge-vm-01"
 pipeline_mode: "adaptive-hybrid"
 selective_transfer: "true"
+cloud_scheme: "http"
+cloud_ca_src: "{{ playbook_dir }}/certs/cloud-ca.pem"
 edge_node_token: "{{ vault_edge_node_token }}"
