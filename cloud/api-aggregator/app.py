@@ -306,8 +306,9 @@ async def ingest_segment(
             init_status = "COMPLETED"
             init_media_status = "COMPLETED" if video is not None else "NONE"
 
-        # Horodatage de reception Cloud, avant les traitements de stockage.
+        # Horodatage de reception Cloud et debut chronometre monotone interne.
         received_ms = now_ms
+        req_start_ns = time.monotonic_ns()
 
         event_to_cloud_ms = max(0, received_ms - event_ts_ms)
 
@@ -387,10 +388,28 @@ async def ingest_segment(
         SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
         return {"status": "queued_cloud_audio", "segment_id": segment_id}
 
+    durable_ms = int(time.time() * 1000)
+    cloud_processing_ms = (time.monotonic_ns() - req_start_ns) // 1_000_000
+    final_latency_ms = max(0, durable_ms - event_ts_ms)
+    table.update_item(
+        Key={"segment_id": segment_id},
+        UpdateExpression="SET cloud_first_seen_ts_ms=:d, cloud_visible_ts_ms=:d, cloud_processing_ms=:cp, e2e_latency_ms=:el",
+        ExpressionAttributeValues={
+            ":d": durable_ms,
+            ":cp": cloud_processing_ms,
+            ":el": final_latency_ms,
+        },
+    )
     SEGMENTS_RECEIVED.labels(mode=mode, resolution=resolution).inc()
     if init_status == "COMPLETED":
-        E2E_LATENCY.labels(mode=mode).observe(latency_ms / 1000.0)
-    return {"status": "stored_meta" if init_status == "PROCESSING" else "stored", "segment_id": segment_id, "e2e_latency_ms": latency_ms}
+        E2E_LATENCY.labels(mode=mode).observe(final_latency_ms / 1000.0)
+    return {
+        "status": "stored_meta" if init_status == "PROCESSING" else "stored",
+        "segment_id": segment_id,
+        "event_to_cloud_latency_ms": event_to_cloud_ms,
+        "cloud_processing_ms": cloud_processing_ms,
+        "e2e_latency_ms": final_latency_ms,
+    }
 
 
 @app.post("/api/segments/{segment_id}/media")
