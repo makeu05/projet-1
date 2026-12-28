@@ -1,0 +1,3 @@
+# Copier en vault.yml, remplacer la valeur, puis chiffrer :
+#   ansible-vault encrypt --vault-password-file .vault_pass deploy/group_vars/edge/vault.yml
+vault_edge_node_token: "meme-valeur-que-VIDP_NODE_TOKEN"

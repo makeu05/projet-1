@@ -5,6 +5,19 @@ Projet Cloud (Sujet 1) : pipeline vidéo conteneurisé Edge-Cloud résilient aux
 * **Rapport technique complet :** [`RAPPORT_TECHNIQUE.md`](./RAPPORT_TECHNIQUE.md)
 * **Données brutes :** `monitoring/benchmark_summary_v2.csv`, `monitoring/benchmark_raw_segments_v2.csv`, `monitoring/ablation_summary.csv`
 
+> **Version corrigée (28/12/2026).** Voir [`CHANGELOG_CORRECTIONS.md`](CHANGELOG_CORRECTIONS.md), [`docs/livrables/`](docs/livrables/), [`ARCHITECTURE.md`](ARCHITECTURE.md), [`SECURITY.md`](SECURITY.md), [`API.md`](API.md), [`DEPLOYMENT.md`](DEPLOYMENT.md), [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md), [`EXPERIMENTS.md`](EXPERIMENTS.md), [`DEMO.md`](DEMO.md).
+> Les chiffres de performance ci-dessous datent de la version d'origine et n'ont pas été remesurés.
+> Le schéma à jour est celui de `ARCHITECTURE.md`.
+
+## Tests
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest tests --ignore=tests/e2e      # tests ciblés
+python3 tests/e2e/run_e2e.py         # bout en bout (ffmpeg requis, Whisper remplacé par un bouchon)
+```
+
 ---
 
 ## 1. Architecture du système (V2 durcie)

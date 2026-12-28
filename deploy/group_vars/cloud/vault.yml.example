@@ -1,0 +1,5 @@
+# Requis uniquement pour deploy/cloud.yml (AWS). Chiffrer avec ansible-vault.
+vault_cloud_edge_node_token: "jeton-noeud"
+vault_cloud_admin_token: "jeton-admin"
+vault_cloud_read_token: "jeton-lecture"
+vault_cloud_internal_token: "jeton-interne"

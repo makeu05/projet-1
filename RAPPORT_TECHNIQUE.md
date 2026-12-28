@@ -8,6 +8,8 @@
 
 ---
 
+> **Note du 28/12/2026.** Les mesures de ce rapport ont été obtenues avec le code d'origine (commit `b3e64da` et antérieurs), **avant** les corrections décrites dans `CHANGELOG_CORRECTIONS.md`. Elles n'ont pas été rejouées sur la version corrigée.
+
 ## 1. Résumé exécutif
 
 **VidP-Edge** est un système distribué Edge-Cloud de traitement vidéo conçu pour rester opérationnel sous contrainte WAN (`5 Mbit/s`, délai `100 ms`, perte `1 %`) ou coupure totale (`120 s`), tout en minimisant le trafic réseau, l'empreinte CPU/mémoire (`WSS`) et l'énergie matérielle.
@@ -29,7 +31,7 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 
 * **Nœud Edge (`192.168.122.32`, VM KVM Ubuntu 24.04, `2 vCPU`, `4 Go RAM`) :** provisionné par Ansible (`deploy/edge.yml`). Quatre conteneurs applicatifs plafonnés à **`1,80 vCPU`** (`0.5 + 0.6 + 0.5 + 0.2`) laissant `0,20 vCPU` au noyau et aux sondes (`cadvisor 0.60.6`, `node-exporter`, `ebpf_exporter v2.4.2`). Volume `edge_tmpfs` (`256 Mio`) partagé sur `/data/processed` et persistance disque `/data/buffer/clips/` avec SQLite WAL (`PRAGMA synchronous=FULL`).
 * **Pipeline frugal sans PyTorch :**
-  1. `edge-downscale-splitter` (`0.5 CPU`, Alpine + FFmpeg) : multi-formats (`.mp4/.mkv/.mov/.avi/.webm/.ts`), vérification de stabilité d'écriture, quarantaine (`done/failed/`), décodage unique (`360p/480p`, `-preset veryfast -crf 30 -threads 1`, WAV `16 kHz` mono, `1 fps`, miniature `< 25 Ko`), ID déterministe SHA-256 et arbitrage `LOCAL` vs `OFFLOAD_AUDIO` (si CPU >= `80 %`, `wan_up == 1`, débit `> 8 Mbit/s` et backlog `< 2`).
+  1. `edge-downscale-splitter` (`0.5 CPU`, Alpine + FFmpeg) : multi-formats (`.mp4/.mkv/.mov/.avi/.webm/.ts`), vérification de stabilité d'écriture, quarantaine (`done/failed/`), décodage unique (`360p/480p`, `-preset veryfast -crf 30 -threads 1`, WAV `16 kHz` mono, `1 fps`, miniature `< 25 Ko`), ID déterministe SHA-256 et arbitrage `LOCAL` vs `OFFLOAD_AUDIO` (si CPU >= `80 %`, `wan_up == 1`, débit `>= 9 Mbit/s` pour activer, `<= 7 Mbit/s` pour désactiver, et backlog `< 2`).
   2. `edge-lang-subtitle` (`0.6 CPU`, 1 thread) : `faster-whisper 1.2.1` (`tiny`, `int8`, `local_files_only=True`, `/opt/hf_cache`), Silero VAD configurable (`VAD_FILTER`).
   3. `edge-animal-detect` (`0.5 CPU`, 1 thread) : `ONNX Runtime` + `yolov8n.onnx` (13 Mo), *letterbox* `9:16`, *motion skip* dynamique (`2.0` -> `3.5`), `CONF_THRES=0.50`.
   4. `edge-buffer-sender` (`0.2 CPU`) : gating bimodal (`Animal OU Parole`), micro-batching `TELEMETRY_ONLY` (`/api/segments/batch`), file à 2 voies (Voie 1 `JSON + .vtt + .thumb.jpg` ou `.wav` avant Voie 2 `.mp4`), vérification SQLite avant copie disque, backoff avec gigue, `MAX_ATTEMPTS=20`, `SHED` atomique, hystérésis `480p <-> 360p` (`LOW=6.0`, `HIGH=9.0`, cooldown `30 s`).
@@ -47,7 +49,7 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 | **Validation & DoS** | Port `8000` lié à `127.0.0.1` (Edge -> `8000` retourne `000`), Pydantic `extra="forbid"` (`400` sur champ injecté), upload streaming borné (`100M` / `413`), whitelist S3 + `nosniff` (`404` sur traversal). |
 | **Interface Web** | Échappement DOM strict (`esc()`) contre XSS stocké, CORS restreint. |
 | **Privilèges système** | Conteneurs applicatifs en `UID 10001:10001` (`101:101` Nginx), `read_only: true`, `cap_drop: ["ALL"]`, `no-new-privileges: true` ; scripts `tc` dans `/usr/local/sbin/` (`root:root`, `0755`) avec `sudoers` restreint et filet `systemd-run`. |
-| **Secrets & vulnérabilités** | `.env` et `.vault_pass` hors Git, `ansible-vault` Edge/Cloud, `python-multipart` mis à niveau (`0.0.30`, `CVE-2026-24486` corrigée). |
+| **Secrets & vulnérabilités** | `.env` et `.vault_pass` hors Git, `ansible-vault` Edge/Cloud, dépendances Python mises à niveau (voir `CHANGELOG_CORRECTIONS.md`). |
 
 ---
 
@@ -100,7 +102,7 @@ Résultats vérifiés sur le banc reproductible (`8` scénarios × `5` répétit
 1. **Asymétrie CPU Cloud vs Edge dans le banc local :** les workers IA Cloud sur Kali totalisent `3,5 vCPU` contre `1,80 vCPU` sur la VM Edge, favorisant la latence `cloud-only` sur de petites vidéos déjà compressées (`8,9 Mo`) à `5 Mbit/s`.
 2. **Mesure RAPL sur hôte partagé :** le compteur package inclut Edge VM, Cloud local et OS hôte (expliquant la variance observée et le reset matériel sur `run_id=3`). Une mesure sur matériel Edge nu isolerait strictement l'énergie Edge.
 3. **Émulation Cloud locale (`Floci`) et IaC :** `infra/` (Terraform) et `deploy/cloud.yml` passent `terraform validate` et `ansible-playbook --syntax-check`, mais n'ont pas encore été exécutés sur un compte AWS actif.
-4. **Délestage `SHED` post-Voie 1 :** si un `.mp4` est délesté *après* que sa Voie 1 a déjà été acquittée, le Cloud n'est pas encore notifié rétroactivement.
-5. **Vulnérabilités d'images de base amont :** `python-multipart` est corrigé (`0.0.30`), mais des CVE OS amont persistent dans `debian:13` (`64 HIGH, 0 CRITICAL` sur `api-aggregator`) et `ffmpeg 8.1.3-r0` Alpine (`CVE-2026-135736` CRITICAL).
+4. **Délestage `SHED` :** le Cloud est notifié par une file persistante (`/api/segments/{id}/shed`), y compris si l'accusé de la Voie 1 a été perdu.
+5. **Vulnérabilités d'images de base amont :** les dépendances Python ne présentent plus d'avis connu selon `pip-audit` au 28/12/2026, mais des CVE OS amont persistent dans `debian:13` (`64 HIGH, 0 CRITICAL` sur `api-aggregator`) et `ffmpeg 8.1.3-r0` Alpine (`CVE-2026-135736` CRITICAL).
 6. **Horodatage `ingest_segment` :** le diff du 23 déc. place `event_to_cloud_ms` juste avant les uploads S3/DDB ; en production, la visibilité finale reste mesurée après persistance durable dans Voie 2 et `cloud_result`.
 7. **Transport HTTP en local :** la séparation des rôles (lecture `VIDP_READ_TOKEN` vs admin `VIDP_ADMIN_TOKEN`) est appliquée, mais en local les jetons transitent en HTTP clair (TLS 1.2/1.3 uniquement dans le déploiement EC2 `deploy/cloud.yml`, à compléter par `READ_TOKEN` lors de la bascule AWS).
